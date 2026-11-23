@@ -804,6 +804,83 @@ function hhmm(s) {
   return m ? m[1] + ':' + m[2] : '';
 }
 
+/* ── آزمون پلنِ ویدیو، از راه دور ─────────────────────────────────
+   «صدا می‌آید ولی تصویر سیاه است» دو علتِ کاملا متفاوت دارد و از
+   بیرون قابل تفکیک نیستند:
+     ۱) لایهٔ HTML روی پلنِ سخت‌افزاری ویدیو افتاده و تصویر را پوشانده
+     ۲) پروفایل H.264 فایل برای دیکودرِ این نسل سنگین است
+   این تابع یک ویدیوی واقعیِ همین پلی‌لیست را چهار حالت پخش می‌کند و
+   شمارهٔ حالت را درشت می‌نویسد. اپراتور فقط نگاه می‌کند و می‌گوید در
+   کدام شماره‌ها تصویر داشت — همین جواب را قطعی می‌کند.
+
+   از صف فرمان می‌آید، نه از آدرس: تلویزیون روی صفحهٔ پیش‌فرض خودش
+   می‌ماند و کسی لازم نیست سرِ دستگاه برود و URL عوض کند. */
+function runPlaneTest() {
+  var src = '';
+  for (var i = 0; i < pl.length; i++) {
+    var s = pl[i].file_url || pl[i].src || pl[i].file_path || pl[i].url || '';
+    if ((pl[i].type === 'video') || String(s).match(/\.(mp4|webm|ogv|mov)(\?|$)/i)) { src = fixUrl(s); break; }
+  }
+
+  /* پخش عادی باید کامل بخوابد، وگرنه اسلایدِ بعدی وسط آزمون می‌آید و
+     پس‌زمینه‌اش دوباره پلن را می‌پوشاند و نتیجه بی‌معنا می‌شود. */
+  clearTimeout(tm);
+  var c = document.getElementById('c');
+  if (c) {
+    var vs = c.getElementsByTagName('video');
+    for (var k = 0; k < vs.length; k++) { try { vs[k].pause(); } catch (e) {} }
+    c.style.display = 'none';
+  }
+
+  var ov = document.createElement('div');
+  /* خودِ این لایه باید شفاف بماند؛ ماتی هر حالت از پس‌زمینهٔ html
+     می‌آید. اگر اینجا رنگ بگذاریم، هر چهار حالت سیاه می‌شود. */
+  ov.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;z-index:9998;background:transparent;';
+  var lbl = document.createElement('div');
+  lbl.style.cssText = 'position:absolute;top:0;right:0;z-index:9999;background:rgba(0,0,0,.72);'
+    + 'color:#fff;font:700 30px/1.5 Tahoma,Arial,sans-serif;padding:10px 22px;';
+  var vid = document.createElement('video');
+  vid.setAttribute('muted', ''); vid.muted = true;
+  vid.setAttribute('playsinline', ''); vid.setAttribute('webkit-playsinline', '');
+  vid.setAttribute('autoplay', ''); vid.loop = true;
+  vid.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;display:block;';
+  ov.appendChild(vid); ov.appendChild(lbl);
+  document.body.appendChild(ov);
+
+  if (!src) { lbl.innerHTML = 'در پلی‌لیست این صفحه هیچ ویدیویی نیست'; setTimeout(hardReload, 20000); return; }
+
+  var MODES = [
+    { n: '۱', cls: '',                   layer: true,  t: 'مثل قبل: پس‌زمینه مات + لایه روی ویدیو' },
+    { n: '۲', cls: 'on-video',           layer: true,  t: 'پس‌زمینه شفاف، ویدیو لایه‌دار' },
+    { n: '۳', cls: '',                   layer: false, t: 'پس‌زمینه مات، ویدیو بدون لایه' },
+    { n: '۴', cls: 'on-video',           layer: false, t: 'پس‌زمینه شفاف، بدون لایه ← اصلاحیه' }
+  ];
+  var m = -1;
+  function step() {
+    m++;
+    if (m >= MODES.length) {
+      lbl.innerHTML = 'پایان آزمون — تا چند لحظه به پخش عادی برمی‌گردد';
+      setTimeout(hardReload, 4000);
+      return;
+    }
+    var M = MODES[m];
+    document.documentElement.className = M.cls;
+    /* همان z-index که علت احتمالی است: در حالت‌های «لایه‌دار» گذاشته
+       می‌شود تا با نبودش مقایسه شود. */
+    vid.style.position = M.layer ? 'relative' : 'absolute';
+    vid.style.zIndex   = M.layer ? '2' : '';
+    lbl.innerHTML = 'حالت ' + M.n + ' — ' + M.t;
+    /* سورس هر بار از نو ست می‌شود: عوض‌کردن استایلِ ویدیویی که در حال
+       پخش است روی این نسل هیچ اثری ندارد. */
+    try { vid.pause(); } catch (e) {}
+    vid.src = src;
+    try { vid.load(); } catch (e) {}
+    tvPlay(vid);
+    setTimeout(step, 9000);
+  }
+  setTimeout(step, 600);
+}
+
 // ─── Heartbeat ────────────────────────────────────────────────
 function heartbeat() {
   var x = new XMLHttpRequest();
@@ -841,6 +918,9 @@ function heartbeat() {
         if (n==='reboot') hardReload();
         if (n==='instant_media' || n==='emergency') showInstant(p);
         if (n==='clear_instant') clearInstant();
+        /* عیب‌یابی از راه دور: تلویزیون روی آدرس پیش‌فرضش می‌ماند و
+           آزمون از همین‌جا اجرا می‌شود. */
+        if (n==='diag_plane') runPlaneTest();
       }
     } catch(e) {}
   };
