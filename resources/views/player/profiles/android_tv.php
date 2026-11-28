@@ -167,7 +167,14 @@ var currentSlide = null, nextSlide = null;
 
 // ─── Clock ──────────────────────────────────────────────────────
 <?php if ($showClock): ?>
-var _serverOffset = 0; // تفاوت زمان client و server (milliseconds)
+<?php
+/* مقدار اولیه از همین رندر، نه صفر: تا رسیدن اولین پاسخِ /api/v1/time
+   ساعتِ خودِ تلویزیون روی تابلو می‌ماند، و اگر آن درخواست شکست بخورد
+   ساعتِ غلط برای همیشه می‌ماند. ساعتِ دیواریِ سرور به‌صورت «UTC
+   ساختگی» تزریق می‌شود — همان قالبی که updateClock می‌خواند. */
+$__wall = (time() + (int)(new \DateTimeImmutable('now'))->getOffset()) * 1000;
+?>
+var _serverOffset = <?= $__wall ?> - Date.now(); // تفاوت زمان client و server (milliseconds)
 
 function syncServerTime() {
   var xhr = new XMLHttpRequest();
@@ -177,7 +184,11 @@ function syncServerTime() {
     try {
       var d = JSON.parse(xhr.responseText);
       if (d.success) {
-        _serverOffset = (d.timestamp * 1000) - Date.now();
+        /* offset هم لازم است، وگرنه getHours() منطقهٔ زمانیِ خودِ
+           دستگاه را اعمال می‌کند و ساعت به‌اندازهٔ همان اختلاف غلط
+           می‌شود — روی تابلوی هتل ۳:۳۰ عقب بود. */
+        var __off = (typeof d.offset === 'number') ? d.offset : 0;
+        _serverOffset = (d.timestamp + __off) * 1000 - Date.now();
       }
     } catch(e) {}
   };
@@ -190,7 +201,9 @@ function serverNow() {
 
 function updateClock() {
   var d = serverNow();
-  var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
+  /* getUTC* عمدی است: مقدار نگه‌داشته‌شده ساعتِ دیواریِ سرور است که
+     در قالب UTC جا زده شده. */
+  var h = d.getUTCHours(), m = d.getUTCMinutes(), s = d.getUTCSeconds();
   var el = document.getElementById('clock');
   if (el) el.textContent = (h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
 }

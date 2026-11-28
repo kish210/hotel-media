@@ -379,12 +379,24 @@ html, body { background: #000; }
   /* ── ساعت ───────────────────────────────────────────────────────
      زمان از سرور تنظیم می‌شود چون ساعت خود تلویزیون بعد از قطع برق
      معمولا عقب است و تابلوی لابی ساعت غلط نشان می‌داد. */
-  var timeSkew = 0;
+<?php
+/* مقدار اولیه از همین رندر، نه صفر: تا رسیدن اولین پاسخِ
+   /api/v1/time ساعتِ خودِ دستگاه روی تابلو می‌ماند، و اگر آن درخواست
+   شکست بخورد ساعتِ غلط برای همیشه می‌ماند. */
+$__wall = (time() + (int)(new \DateTimeImmutable('now'))->getOffset()) * 1000;
+?>
+  /* ساعتِ دیواریِ سرور، به‌شکل «UTC ساختگی» — با getUTC* خوانده
+     می‌شود تا منطقهٔ زمانیِ دستگاه هیچ اثری نداشته باشد. */
+  var timeSkew = <?= $__wall ?> - (new Date()).getTime();
 
   function syncTime() {
     TV.get(ORIGIN + '/api/v1/time', function (err, d) {
       if (err || !d || !d.timestamp) return;
-      timeSkew = (d.timestamp * 1000) - (new Date()).getTime();
+      /* offset هم لازم است: timestamp تنها «لحظه» را می‌گوید و
+         getHours() بعدا منطقهٔ زمانیِ خودِ دستگاه را روی آن اعمال
+         می‌کرد — روی تابلوی هتل ساعت ۳:۳۰ عقب بود. */
+      var __off = (typeof d.offset === 'number') ? d.offset : 0;
+      timeSkew = (d.timestamp + __off) * 1000 - (new Date()).getTime();
       /* تاریخ شمسی هم اگر سرور فرستاد به‌روز شود (گذر از نیمه‌شب) */
       if (d.jalali) TV.text(TV.id('clock-date'), d.jalali);
     });
@@ -392,7 +404,7 @@ html, body { background: #000; }
 
   function drawClock() {
     var now = new Date((new Date()).getTime() + timeSkew);
-    var h = now.getHours(), m = now.getMinutes(), suffix = '';
+    var h = now.getUTCHours(), m = now.getUTCMinutes(), suffix = '';
     if (!CLOCK_24) {
       suffix = h < 12 ? ' AM' : ' PM';
       h = h % 12; if (h === 0) h = 12;
@@ -608,7 +620,7 @@ html, body { background: #000; }
 
     if (has('clock')) {
       var t = new Date((new Date()).getTime() + timeSkew);
-      var hh = t.getHours(), mm = t.getMinutes();
+      var hh = t.getUTCHours(), mm = t.getUTCMinutes();
       cells += '<div class="sg-info-cell"><div class="sg-info-clock">' +
                (hh < 10 ? '0' + hh : hh) + ':' + (mm < 10 ? '0' + mm : mm) +
                '</div></div>';

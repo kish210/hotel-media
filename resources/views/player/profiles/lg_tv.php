@@ -77,21 +77,42 @@ var SERVER = window.location.origin;
 var CODE   = '<?= e($screen['code']??'') ?>';
 var __plSig = null;   /* امضای پلی‌لیستِ در حال پخش */
 var pl = [], ci = 0, tm = null, curSlide = null;
-var _serverOffset = 0;
+<?php
+/* مقدار اولیه از همین رندر، نه صفر: تا رسیدن اولین پاسخِ /api/v1/time
+   ساعتِ خودِ تلویزیون روی تابلو می‌ماند، و اگر آن درخواست شکست بخورد
+   ساعتِ غلط برای همیشه می‌ماند. ساعتِ دیواریِ سرور به‌صورت «UTC
+   ساختگی» تزریق می‌شود — همان قالبی که updateClock می‌خواند. */
+$__wall = (time() + (int)(new \DateTimeImmutable('now'))->getOffset()) * 1000;
+?>
+var _serverOffset = <?= $__wall ?> - Date.now();
 
 // ─── Server time sync ─────────────────────────────────────────
 function syncTime() {
   var x = new XMLHttpRequest();
   x.open('GET', SERVER + '/api/v1/time', true);
   x.onload = function() {
-    try { var d=JSON.parse(x.responseText); if(d.success) _serverOffset = d.timestamp*1000 - Date.now(); } catch(e) {}
+    try {
+      var d = JSON.parse(x.responseText);
+      if (d.success) {
+        /* offset هم لازم است: timestamp تنها «لحظه» را می‌گوید و
+           getHours() بعدا منطقهٔ زمانیِ خودِ تلویزیون را روی آن اعمال
+           می‌کرد. روی تابلوی هتل تلویزیون UTC بود و ساعت ۳:۳۰ عقب
+           نشان می‌داد. */
+        var off = (typeof d.offset === 'number') ? d.offset : 0;
+        _serverOffset = (d.timestamp + off) * 1000 - Date.now();
+        if (typeof updateClock === 'function') updateClock();
+      }
+    } catch (e) {}
   };
   x.send();
 }
 <?php if ($clk): ?>
 function updateClock() {
+  /* getUTC* عمدی است: مقدار نگه‌داشته‌شده ساعتِ دیواریِ سرور است که در
+     قالب UTC جا زده شده. با getHours منطقهٔ زمانیِ دستگاه دوباره روی
+     آن اعمال می‌شد و خطای ۳:۳۰ برمی‌گشت. */
   var d = new Date(Date.now() + _serverOffset);
-  var h=d.getHours(), m=d.getMinutes(), s=d.getSeconds();
+  var h=d.getUTCHours(), m=d.getUTCMinutes(), s=d.getUTCSeconds();
   var el = document.getElementById('clock');
   if(el) el.textContent = (h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
 }

@@ -338,14 +338,44 @@ var pl = [], ci = 0, tm = null, curSlide = null;
    خاموش شود؛ نگهبانِ آیتمِ رفته اگر زنده بماند آیتمِ تازه را رد می‌کند. */
 var progTimer = null;
 function stopProg() { if (progTimer) { clearInterval(progTimer); progTimer = null; } }
-var _serverOffset = 0;
+<?php
+/* مقدار اولیه از همین رندر، نه صفر.
+   با صفر، تا رسیدن اولین پاسخِ /api/v1/time ساعتِ خودِ تلویزیون روی
+   تابلو بود — و اگر آن درخواست شکست می‌خورد (شبکهٔ بسته، سرور بالا
+   نیامده) ساعتِ غلط برای همیشه می‌ماند، بی‌هیچ نشانه‌ای. اینجا ساعتِ
+   دیواریِ سرور به‌صورت «UTC ساختگی» تزریق می‌شود، همان قالبی که
+   updateClock می‌خواند. */
+$__wall = (time() + (int)(new \DateTimeImmutable('now'))->getOffset()) * 1000;
+?>
+var _serverOffset = <?= $__wall ?> - Date.now();
 
 // ─── Server time ─────────────────────────────────────────────
+/* ── ساعت کاملا از سرور ───────────────────────────────────────────
+   اشکالی که روی تابلوی هتل دیده شد: ساعت ۳:۳۰ عقب بود. زمان درست از
+   سرور می‌آمد، ولی فقط به‌صورت «لحظه» (unix timestamp)؛ بعد برای
+   نوشتنش getHours() صدا زده می‌شد و آن تابع منطقهٔ زمانیِ *خودِ
+   تلویزیون* را به‌کار می‌برد. تلویزیون روی UTC بود، پس ساعتِ UTC
+   نمایش داده می‌شد.
+
+   حالا اختلاف منطقهٔ زمانیِ سرور هم گرفته می‌شود و ساعتِ دیواریِ سرور
+   به‌شکل «UTC ساختگی» نگه داشته می‌شود؛ خواندنش با getUTC* است، پس
+   منطقهٔ زمانیِ دستگاه هیچ اثری ندارد. تلویزیون می‌تواند تاریخش
+   ۲۰۱۲ باشد و ساعت باز درست بماند. */
+var _clockReady = false;
+
 function syncTime() {
   var x = new XMLHttpRequest();
   x.open('GET', SERVER + '/api/v1/time', true);
   x.onload = function() {
-    try { var d=JSON.parse(x.responseText); if(d.success) _serverOffset=d.timestamp*1000-Date.now(); } catch(e) {}
+    try {
+      var d = JSON.parse(x.responseText);
+      if (d.success) {
+        var off = (typeof d.offset === 'number') ? d.offset : 0;
+        _serverOffset = (d.timestamp + off) * 1000 - Date.now();
+        _clockReady = true;
+        updateClock();
+      }
+    } catch (e) {}
   };
   x.send();
 }
@@ -354,10 +384,14 @@ function syncTime() {
         هیچ کدی در زمان اجرا نمی‌توانست ساعت را روشن کند — روشن‌کردنش
         نیاز به ویرایش دیتابیس و بارگذاری دوباره‌ی صفحه داشت. */ ?>
 function updateClock() {
+  var el = document.getElementById('clock');
+  if (!el) return;
+  /* getUTC* عمدی است، نه getHours: مقدار نگه‌داشته‌شده ساعتِ دیواریِ
+     سرور است که در قالب UTC جا زده شده. با getHours، منطقهٔ زمانیِ
+     تلویزیون دوباره روی آن اعمال می‌شد و همان خطای ۳:۳۰ برمی‌گشت. */
   var d = new Date(Date.now() + _serverOffset);
-  var h=d.getHours(), m=d.getMinutes(), s=d.getSeconds();
-  var el=document.getElementById('clock');
-  if(el) el.textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+  var h = d.getUTCHours(), m = d.getUTCMinutes(), s = d.getUTCSeconds();
+  el.textContent = (h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
 }
 setInterval(syncTime, 300000);
 setInterval(updateClock, 1000);

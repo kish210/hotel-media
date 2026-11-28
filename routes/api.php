@@ -19,9 +19,22 @@ $router->group(['prefix' => '/api/v1'], function($r) {
        تاریخ شمسی هم اینجا ساخته می‌شود چون مرورگر تلویزیون داده‌ی Intl
        برای fa-IR ندارد. */
     $r->get('/time', function () {
+        /* ── چرا offset هم لازم است ───────────────────────────────────
+           `timestamp` فقط «لحظه» را می‌گوید، نه ساعتِ دیواری. تابلوها
+           با آن یک Date می‌ساختند و بعد getHours() صدا می‌زدند — و آن
+           تابع منطقهٔ زمانیِ *خودِ تلویزیون* را به‌کار می‌برد. روی
+           تابلوی هتل، تلویزیون روی UTC بود، پس ساعت ۳:۳۰ عقب نشان
+           می‌داد با اینکه زمان درست از سرور آمده بود.
+           پس اختلاف منطقهٔ زمانیِ سرور هم فرستاده می‌شود تا پلیر
+           بتواند ساعت را کامل از سرور بسازد و به ساعتِ دستگاه هیچ
+           تکیه‌ای نکند. */
+        $offset = (int)(new \DateTimeImmutable('now'))->getOffset();
         \App\Core\Response::json([
             'success'   => true,
             'timestamp' => time(),
+            'offset'    => $offset,                 // ثانیه، مثلا ۱۲۶۰۰ برای +۳:۳۰
+            'local'     => date('H:i:s'),           // ساعت دیواریِ سرور
+            'local_date'=> date('Y-m-d'),
             'iso'       => date('c'),
             'jalali'    => function_exists('jalaliDate') ? jalaliDate() : '',
             'timezone'  => date_default_timezone_get(),
