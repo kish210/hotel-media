@@ -4,6 +4,7 @@ namespace App\Controllers\Web;
 
 use App\Core\{Controller, Request, Response, Auth};
 use App\Services\AiAssistantService;
+use App\Services\OpenHandAgent;
 
 /**
  * دستیار هوشمند — فقط مدیر ارشد.
@@ -129,11 +130,42 @@ class AiController extends Controller
         return file_put_contents($envFile, $txt, LOCK_EX) !== false;
     }
 
-    /** POST /admin/system/ai/ask */
+    /**
+     * POST /admin/system/ai/ask
+     *
+     * دو حالت دارد:
+     *   • فقط تشخیص (پیش‌فرض): پاسخ متنی + پیشنهاد تغییر، بدون نوشتن.
+     *   • اجرا (execute=1): پرسش به OpenHand سپرده می‌شود که مجاز است با
+     *     اختیار همین مدیر ارشد تغییر انجام دهد — هر تغییر از نگهبان
+     *     (پشتیبان + بازگشت خودکار) می‌گذرد و شناسهٔ بازگشت برمی‌گردد.
+     */
     public function ask(Request $req): void
     {
         if (!$this->guard()) return;
         $q = (string)$req->post('question', '');
+
+        if ((string)$req->post('execute', '') === '1') {
+            $agent = new OpenHandAgent($this->db);
+            $r = $agent->run(
+                (int)Auth::tenantId(),
+                (int)Auth::id(),
+                trim($q) !== '' ? $q : 'وضعیت سامانه را بررسی کن'
+            );
+            if (!$r['ok']) { Response::error($r['message'], 502); return; }
+            $this->log('ai.execute', 'system', null);
+            Response::success([
+                'ok'          => true,
+                'answer'      => $r['answer'],
+                'steps'       => $r['steps'],
+                'suggestions' => [],
+                'raw_model'   => $r['model'],
+                'tried'       => [],
+                'message'     => '',
+                'executed'    => true,
+            ]);
+            return;
+        }
+
         $r = (new AiAssistantService($this->db))->diagnose((int)Auth::tenantId(), $q);
         if (!$r['ok']) { Response::error($r['message'], 502); return; }
         $this->log('ai.diagnose', 'system', null);

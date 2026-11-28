@@ -95,6 +95,7 @@ final class OpenHandAgent
         $turn = [['role' => 'user', 'content' => $message]];
         $steps = [];
         $answer = '';
+        $reformat = 0;   // چند بار به‌خاطر خروجی نامعتبر دوباره پرسیدیم
 
         for ($i = 1; $i <= self::MAX_STEPS; $i++) {
             $payload = [
@@ -127,7 +128,21 @@ final class OpenHandAgent
             if ($text === '') return $fail('مدل پاسخ خالی داد؛ دوباره امتحان کنید یا مدل سبک‌تری انتخاب کنید.');
 
             $obj = $this->parseJson($text);
-            if ($obj === null) return $fail('پاسخ مدل قابل‌فهم نبود. دوباره بپرسید.');
+
+            /* مدل ضعیف گاهی به‌جای JSON متن آزاد می‌فرستد. یک‌بار با
+               تأکید بر قالب دوباره می‌پرسیم؛ بی این، یک پاسخ ناقص کل
+               دستور را بی‌اثر می‌کرد و اپراتور فکر می‌کرد «کار نمی‌کند». */
+            if ($obj === null) {
+                if ($reformat < 1) {
+                    $reformat++;
+                    $turn[] = ['role' => 'assistant', 'content' => mb_substr($text, 0, 600)];
+                    $turn[] = ['role' => 'user', 'content' =>
+                        'خروجی JSON معتبر نبود. فقط یک شیء JSON بده، بی هیچ متن اضافه: '
+                        . '{"action":"tool","tool":"...","args":{...}} یا {"action":"final","answer":"..."}'];
+                    continue;
+                }
+                return $fail('پاسخ مدل قابل‌فهم نبود. دوباره بپرسید.');
+            }
 
             $act = (string)($obj['action'] ?? '');
 
@@ -170,14 +185,48 @@ final class OpenHandAgent
         return ['ok' => true, 'answer' => $answer, 'steps' => $steps, 'model' => $model, 'message' => ''];
     }
 
-    /** اولین شیء JSON داخل متن مدل را بیرون می‌کشد. */
+    /**
+     * اولین شیء JSON داخل متن مدل را بیرون می‌کشد.
+     *
+     * روی نصب واقعی مدل ضعیف‌تر متن آزاد می‌فرستاد و الگوی قبلی (حریص،
+     * تا آخرین `}`) یا چند شیء را به‌هم می‌چسباند یا اصلا چیزی پیدا
+     * نمی‌کرد؛ نتیجه: «پاسخ مدل قابل‌فهم نبود» و دستور بی‌اثر می‌ماند.
+     * حالا سه مرحله: کل متن، اولین شیء کوتاه، و آکولادِ متناظر.
+     */
     private function parseJson(string $text): ?array
     {
-        $t = trim($text);
-        $t = (string)preg_replace('/^```(?:json)?\s*|\s*```$/m', '', $t);
-        if (preg_match('/\{[\s\S]*\}/', $t, $m)) {
+        $t = trim((string)preg_replace('/```(?:json)?/i', '', trim($text)));
+
+        $j = json_decode($t, true);
+        if (is_array($j)) return $j;
+
+        if (preg_match('/\{[\s\S]*?\}/', $t, $m)) {
             $j = json_decode($m[0], true);
             if (is_array($j)) return $j;
+        }
+
+        $start = strpos($t, '{');
+        if ($start !== false) {
+            $depth = 0; $inStr = false; $esc = false;
+            for ($i = $start, $n = strlen($t); $i < $n; $i++) {
+                $c = $t[$i];
+                if ($inStr) {
+                    if ($esc) { $esc = false; continue; }
+                    if ($c === '\\') { $esc = true; continue; }
+                    if ($c === '"') $inStr = false;
+                    continue;
+                }
+                if ($c === '"') { $inStr = true; continue; }
+                if ($c === '{') $depth++;
+                elseif ($c === '}') {
+                    $depth--;
+                    if ($depth === 0) {
+                        $j = json_decode(substr($t, $start, $i - $start + 1), true);
+                        if (is_array($j)) return $j;
+                        break;
+                    }
+                }
+            }
         }
         return null;
     }

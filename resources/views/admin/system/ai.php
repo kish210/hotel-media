@@ -87,6 +87,13 @@
     <input id="ai-q" class="form-input" style="flex:1;min-width:260px;"
            placeholder="مثلا: چرا تابلوی لابی تصویر ندارد؟ (خالی بگذارید تا کل وضعیت بررسی شود)">
     <button class="btn-primary text-sm" id="ai-go" onclick="ask()"><i class="fas fa-paper-plane ml-1"></i>بررسی</button>
+    <?php /* با این تیک، دستیار فقط پیشنهاد نمی‌دهد: با اختیار همین مدیر
+             ارشد تغییر را انجام می‌دهد (OpenHand) و هر تغییر بازگشت‌پذیر
+             است. */ ?>
+    <label class="ai-note" style="display:flex;align-items:center;gap:6px;margin-top:8px;cursor:pointer;">
+      <input type="checkbox" id="ai-exec" checked>
+      اجرا با OpenHand — تغییرهای مجاز واقعا اعمال می‌شوند و از «عامل اجرایی» قابل بازگردانی‌اند
+    </label>
   </div>
   <div id="ai-out" style="margin-top:14px;"></div>
 </div>
@@ -114,9 +121,12 @@ async function loadModels() {
   try {
     const list = await call('/admin/system/ai/models');
     const cur = <?= json_encode($status['model'] ?? '') ?>;
+    /* مدل ذخیره‌شده اگر در فهرست سرویس نباشد بازهم باید دیده شود؛ وگرنه
+       کادر خالی می‌ماند و «ذخیرهٔ مدل» عملا کاری نمی‌کند. */
+    const all = (cur && !list.includes(cur)) ? [cur].concat(list) : list;
     $('ai-model').innerHTML = '<option value="">— انتخاب کنید —</option>' +
-      list.map(m => `<option value="${esc(m)}"${m === cur ? ' selected' : ''}>${esc(m)}</option>`).join('');
-    $('ai-mstat').textContent = list.length + ' مدل';
+      all.map(m => `<option value="${esc(m)}"${m === cur ? ' selected' : ''}>${esc(m)}${list.includes(m) ? '' : ' (در فهرست سرویس نیست)'}</option>`).join('');
+    $('ai-mstat').textContent = list.length + ' مدل' + (cur && !list.includes(cur) ? ' — مدل فعلی در فهرست نیست' : '');
   } catch (e) { $('ai-mstat').textContent = '✗ ' + e.message; }
 }
 
@@ -133,8 +143,21 @@ async function ask() {
   const btn = $('ai-go'); btn.disabled = true;
   $('ai-out').innerHTML = '<div class="ai-note"><i class="fas fa-spinner fa-spin ml-1"></i>در حال بررسی… (ممکن است چند ثانیه طول بکشد)</div>';
   try {
-    const d = await call('/admin/system/ai/ask', new URLSearchParams({ question: $('ai-q').value }));
+    const exec = $('ai-exec') && $('ai-exec').checked ? '1' : '0';
+    const d = await call('/admin/system/ai/ask', new URLSearchParams({ question: $('ai-q').value, execute: exec }));
     let html = '<div class="ai-answer">' + esc(d.answer) + '</div>';
+
+    /* گام‌هایی که عامل اجرا کرد؛ با شناسهٔ بازگشت برای برگرداندن */
+    if (d.steps && d.steps.length) {
+      html += '<div class="ai-h" style="margin-top:16px;">کارهایی که انجام شد</div>';
+      d.steps.forEach(st => {
+        html += '<div class="ai-sug"><div style="font-size:12.5px;color:' + (st.ok ? '#22c55e' : '#f87171') + ';">' +
+          (st.ok ? '✓' : '✗') + ' ' + esc(st.tool) + ' — ' + esc(st.message) + '</div>' +
+          (st.change_id ? '<div class="ai-note ai-ltr" style="font-size:11px;">شناسهٔ بازگشت: ' + esc(st.change_id) + '</div>' : '') +
+          '</div>';
+      });
+      html += '<div class="ai-note" style="margin-top:8px;">برای برگرداندن هر تغییر: <a href="/admin/system/agent" style="color:#60a5fa;">OpenHand — عامل اجرایی</a></div>';
+    }
     if (d.suggestions && d.suggestions.length) {
       html += '<div class="ai-h" style="margin-top:16px;">تغییرهای پیشنهادی</div>' +
         '<div class="ai-note">هیچ‌کدام اعمال نشده‌اند. هر کدام را که خواستید تأیید کنید.</div>';
@@ -200,5 +223,9 @@ async function applySug(i, s) {
     st.textContent = ' ✓ ' + (d.message || 'اعمال شد');
   } catch (e) { st.textContent = ' ✗ ' + e.message; }
 }
+
+/* فهرست مدل‌ها هنگام باز شدن صفحه خوانده شود؛ قبلا فقط با دکمه و
+   کادر خالی می‌ماند. */
+if (document.getElementById('ai-model')) loadModels();
 </script>
 <?php include VIEWS_PATH . '/partials/layout_footer.php'; ?>
