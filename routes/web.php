@@ -290,6 +290,7 @@ $router->group(['prefix' => '/admin', 'middleware' => [AuthMiddleware::class, \A
     $r->get('/system/tuner',          [\App\Controllers\Web\TunerController::class, 'index']);
     $r->get('/system/tuner/status',   [\App\Controllers\Web\TunerController::class, 'status']);
     $r->post('/system/tuner/setup',   [\App\Controllers\Web\TunerController::class, 'setup'],  [CsrfMiddleware::class]);
+    $r->post('/system/tuner/autosetup', [\App\Controllers\Web\TunerController::class, 'autoSetup'], [CsrfMiddleware::class]);
     $r->post('/system/tuner/scan',    [\App\Controllers\Web\TunerController::class, 'scan'],   [CsrfMiddleware::class]);
     $r->post('/system/tuner/import',  [\App\Controllers\Web\TunerController::class, 'import'], [CsrfMiddleware::class]);
     $r->get('/system/diagnostics/json', [\App\Controllers\Web\DiagnosticsController::class, 'json']);
@@ -389,6 +390,12 @@ $router->group(['prefix' => '/admin', 'middleware' => [\App\Middleware\AuthMiddl
     $r->post('/iptv/groups',             [\App\Controllers\Web\IPTVController::class, 'storeGroup']);
     $r->post('/iptv/groups/{id}/delete', [\App\Controllers\Web\IPTVController::class, 'deleteGroup']);
     $r->post('/iptv/assign-group',       [\App\Controllers\Web\IPTVController::class, 'assignGroup']);
+    // ── نمای چندتکه (Mosaic): چند دوربین در یک کانال پخش زنده ─────
+    $r->get('/iptv/mosaic',             [\App\Controllers\Web\MosaicController::class, 'index']);
+    $r->post('/iptv/mosaic',            [\App\Controllers\Web\MosaicController::class, 'store'], [CsrfMiddleware::class]);
+    $r->post('/iptv/mosaic/{id}/start', [\App\Controllers\Web\MosaicController::class, 'start'], [CsrfMiddleware::class]);
+    $r->post('/iptv/mosaic/{id}/stop',  [\App\Controllers\Web\MosaicController::class, 'stop'], [CsrfMiddleware::class]);
+    $r->post('/iptv/mosaic/{id}/delete',[\App\Controllers\Web\MosaicController::class, 'delete'], [CsrfMiddleware::class]);
     // ── IPTV Menus ─────────────────────────────────────────────
     $r->get('/iptv/menus',          [\App\Controllers\Web\IptvMenuWebController::class, 'index']);
     // ── IPTV Rooms ─────────────────────────────────────────────

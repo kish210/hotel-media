@@ -17,6 +17,9 @@ class TvheadendController extends Controller
         $sources = [];
         try {
             $this->ensureTable();
+            /* اول بگذار ثبت خودکار TVHeadend محلی انجام شود (نصب تازه)،
+               بعد فهرست خوانده شود؛ وگرنه صفحه «سروری ثبت نشده» می‌ماند. */
+            (new \App\Services\TvheadendTunerService())->source((int)$tid);
             $sources = $this->db->rows(
                 "SELECT * FROM tvheadend_sources WHERE tenant_id=? ORDER BY id ASC",
                 [$tid]

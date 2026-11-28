@@ -71,6 +71,42 @@ class TunerController extends Controller
         $r['ok'] ? Response::success($r, $r['message']) : Response::error($r['message'], 422);
     }
 
+    /**
+     * POST /admin/system/tuner/autosetup — راه‌اندازی بی‌تنظیم.
+     *
+     * کاربر نباید پیش‌تنظیم/فرکانس بداند: شبکه و فرکانس‌ها ساخته می‌شوند و
+     * اسکن شروع می‌شود. پیش‌تنظیم از TVH_PRESET خوانده می‌شود (پیش‌فرض kish).
+     * اگر شبکه از قبل مکس دارد، کاری نمی‌کند.
+     */
+    public function autoSetup(Request $req): void
+    {
+        if (!$this->guard()) return;
+        $src = $this->src();
+        if (!$src) { Response::error('TVHeadend روی این سرور در دسترس نیست', 404); return; }
+
+        $svc = new TvheadendTunerService();
+        $st  = $svc->status($src);
+        if (($st['network']['mux'] ?? 0) > 0) {
+            Response::success(['skipped' => true], 'شبکه و فرکانس‌ها از قبل ساخته شده‌اند');
+            return;
+        }
+
+        $presets = TvheadendTunerService::presets();
+        $key     = (string)env('TVH_PRESET', 'kish');
+        if (!isset($presets[$key])) $key = 'kish';
+
+        $setup = $svc->setup($src, $presets[$key]['mhz'], $presets[$key]['t2'] ?? []);
+        if (!$setup['ok']) { Response::error($setup['message'], 422); return; }
+
+        $scan = $svc->scan($src);
+        if (!$scan['ok']) { Response::error($scan['message'], 422); return; }
+
+        Response::success(
+            ['preset' => $key, 'mhz' => count($presets[$key]['mhz'])],
+            'راه‌اندازی انجام شد و اسکن شروع شد'
+        );
+    }
+
     /** POST /admin/system/tuner/scan */
     public function scan(Request $req): void
     {

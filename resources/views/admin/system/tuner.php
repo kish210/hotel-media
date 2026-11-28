@@ -25,7 +25,13 @@
 
 <?php if (!$hasSrc): ?>
   <div class="tn-card" style="border-color:rgba(245,158,11,.4);color:#fbbf24;">
-    TVHeadend در برنامه ثبت نیست. اول از «IPTV ← TVHeadend» سرور را اضافه کنید.
+    <div style="font-weight:700;margin-bottom:6px;">TVHeadend روی این سرور در دسترس نیست</div>
+    <div style="font-size:12px;line-height:2;">
+      اگر نصب تازه است و TVHeadend همین سرور بالا باشد، این صفحه خودکار ثبتش می‌کند
+      (کافی است یک‌بار بازخوانی شود). وگرنه یکی از این دو:
+      <br>۱) TVHeadend را روی همین سرور نصب کنید تا تیونر USB دیده شود.
+      <br>۲) اگر تیونر روی ماشین دیگری است، در «IPTV ← منبع TVHeadend» آدرس آن را اضافه کنید.
+    </div>
   </div>
 <?php else: ?>
 
@@ -35,6 +41,7 @@
   <div id="tn-inputs" class="tn-step">در حال خواندن…</div>
   <div class="tn-row" style="margin-top:12px;" id="tn-stats"></div>
   <div id="tn-muxes" style="margin-top:14px;"></div>
+  <div id="tn-subs" style="margin-top:14px;"></div>
   <div class="tn-step" style="margin-top:8px;">
     <i class="fas fa-circle-info ml-1" style="color:#60a5fa;"></i>
     هر تیونر در هر لحظه فقط <b>یک فرکانس (mux)</b> را می‌گیرد. کانال‌های هم‌فرکانس (مثلا همه‌ی کانال‌های ۶۸۲) با هم قابل‌پخش‌اند، ولی
@@ -96,10 +103,13 @@ async function refresh() {
     $('tn-err').textContent = d.error || '';
     if (d.reachable === false) { $('tn-inputs').textContent = ''; return; }
 
-    $('tn-inputs').innerHTML = (d.inputs || []).length
+    const srv = d.server
+      ? `<div style="margin-bottom:6px;color:#94a3b8;"><i class="fas fa-server ml-1" style="color:#60a5fa"></i>${esc(d.server.name)} ${esc(d.server.version)} — روشن: ${Math.round((d.server.uptime || 0) / 86400)} روز</div>`
+      : '';
+    $('tn-inputs').innerHTML = srv + ((d.inputs || []).length
       ? d.inputs.map(i => `<div><i class="fas fa-microchip ml-1" style="color:#22c55e"></i>${esc(i.name)}
           — سیگنال ${i.signal} · SNR ${i.snr}</div>`).join('')
-      : '<span style="color:#f87171"><i class="fas fa-triangle-exclamation ml-1"></i>تیونری دیده نشد — دستگاه را وصل کنید و درایور را از «درایورها» نصب کنید.</span>';
+      : '<span style="color:#f87171"><i class="fas fa-triangle-exclamation ml-1"></i>تیونری دیده نشد — دستگاه را وصل کنید و درایور را از «درایورها» نصب کنید.</span>');
 
     const n = d.network, fe = d.frontends || [];
     const linked = fe.filter(f => f.enabled && f.linked).length;
@@ -123,6 +133,16 @@ async function refresh() {
           '<td>' + m.svc + '</td><td>' + m.chn + '</td>' +
           '<td>' + (here ? '<span style="color:#fbbf24;"><i class="fas fa-satellite-dish ml-1"></i>تیونر الان اینجاست</span>' : '') + '</td></tr>';
       }).join('') + '</table>' : '';
+
+    /* بینندگان فعال: چه کسی چه کانالی را الان می‌بیند */
+    const subs = d.subs || [];
+    $('tn-subs').innerHTML = subs.length
+      ? '<div style="font-size:12px;color:#94a3b8;margin-bottom:5px;"><i class="fas fa-signal ml-1" style="color:#22c55e"></i>الان در حال پخش</div>' +
+        '<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:#64748b;text-align:right;"><th style="padding:4px 6px;">کانال</th><th>کاربر</th><th>میزبان</th><th>وضعیت</th><th>خطا</th></tr>' +
+        subs.map(s => '<tr style="border-top:1px solid rgba(255,255,255,.05);"><td style="padding:5px 6px;">' + esc(s.channel) +
+          '</td><td>' + esc(s.user) + '</td><td class="tn-mono">' + esc(s.host) + '</td><td>' + esc(s.state) +
+          '</td><td>' + (s.errors > 0 ? '<span style="color:#f87171">' + s.errors + '</span>' : '0') + '</td></tr>').join('') + '</table>'
+      : '';
   } catch (e) { $('tn-err').style.display = ''; $('tn-err').textContent = e.message; }
 }
 
@@ -144,6 +164,45 @@ async function act(what) {
 }
 
 refresh(); setInterval(function () { if (!document.hidden) refresh(); }, 5000);
+
+/*
+ * بی‌تنظیم: در نصب تازه (نه شبکه، نه mux) خودش راه‌اندازی و اسکن می‌کند و
+ * وقتی اسکن تمام شد کانال‌ها را وارد می‌کند. بدون این، اپراتور باید
+ * پیش‌تنظیم و فرکانس می‌دانست تا IPTV زنده کار کند.
+ */
+let autoPhase = 0;
+async function autoFlow() {
+  if (document.hidden || autoPhase >= 4) return;
+  try {
+    const r = await fetch('/admin/system/tuner/status', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const d = (await r.json()).data || {};
+    if (d.reachable === false) return;
+    if (!(d.frontends || []).length) return;   // تیونری وصل نیست؛ کاری نمی‌شود کرد
+
+    if (autoPhase === 0 && !d.network) {
+      autoPhase = 1;
+      const res = await fetch('/admin/system/tuner/autosetup', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF },
+      });
+      const j = await res.json().catch(() => ({}));
+      showToast(j.success ? 'success' : 'error', j.message || 'راه‌اندازی خودکار');
+      setTimeout(function () { autoPhase = 2; }, 5000);
+      return;
+    }
+
+    if (autoPhase === 2 && d.network && d.network.queue === 0 && d.network.svc > 0 && d.network.chn === 0) {
+      autoPhase = 3;
+      const res = await fetch('/admin/system/tuner/import', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF },
+      });
+      const j = await res.json().catch(() => ({}));
+      showToast(j.success ? 'success' : 'error', j.message || 'ورود کانال‌ها');
+    }
+  } catch (e) { /* خودکار است؛ خطای شبکه نباید صفحه را خراب کند */ }
+}
+autoFlow(); setInterval(autoFlow, 9000);
 </script>
 <?php endif; ?>
 <?php include VIEWS_PATH . '/partials/layout_footer.php'; ?>
