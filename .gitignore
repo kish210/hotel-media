@@ -37,3 +37,7 @@ installer/hotelmedia/**/hotelmedia.ico
 
 # نمونه‌های مرجع (حجیم، فقط محلی)
 /sample/
+
+# پایتون (rpi/) — بایت‌کد و کش مفسر هرگز نباید کامیت شود
+__pycache__/
+*.pyc
