@@ -44,12 +44,39 @@
 |--------|------|-------|
 | 🏨 **Server — هتل مدیا (فارسی)** | [⬇️ Setup-HotelMedia.exe](https://github.com/kish210/hotel-media/releases/latest/download/Setup-HotelMedia.exe) | ⭐ Windows — تک‌فایل، UI فارسی، کاملاً خودکار |
 | 🟢 **Server — All-in-One** | [⬇️ HotelMedia-setup.exe](https://github.com/kish210/hotel-media/releases/latest/download/HotelMedia-setup.exe) | Windows 10/11 / Server — دابل‌کلیک، انگلیسی |
-| 🤖 **Android / Android TV** | [⬇️ APK](https://github.com/kish210/hotel-media/releases/latest/download/HotelMedia-android.apk) | Android 5.0+ — نصب مستقیم |
+| 🤖 **Android / Android TV** | [⬇️ APK](https://github.com/kish210/hotel-media/releases/latest/download/HotelMedia-android.apk) | Android 4.1+ — نصب مستقیم |
 | 🖥️ **Windows Player** | [⬇️ EXE](https://github.com/kish210/hotel-media/releases/latest/download/HotelMedia-windows-player-setup.exe) | Windows 10/11 — پلیر |
+| 🍓 **Raspberry Pi Player** | [⬇️ راهنمای نصب](rpi/hotel-media-player/README.md) | Raspberry Pi OS — `install.sh` |
 
 > 📦 **همه نسخه‌ها و تاریخچه:** [github.com/kish210/hotel-media/releases](https://github.com/kish210/hotel-media/releases)
 >
 > ✅ **آخرین نسخه:** ![Release](https://img.shields.io/github/v/release/kish210/hotel-media?label=&color=brightgreen) — نصب‌کننده‌ی فارسی هتل مدیا + All-in-One + Android + Windows Player
+
+---
+
+## 🖥️ کلاینت‌ها
+
+همه‌ی دستگاه‌ها یک پورتال را نشان می‌دهند: `http://<server>/player/<CODE>`. کلاینت بومی
+فقط تجربه‌ی کیوسک، اجرای خودکار و تنظیمات محلی را اضافه می‌کند.
+
+| کلاینت | حداقل سیستم | اجرای خودکار | تنظیمات محلی | راهنما |
+|---|---|---|---|---|
+| 🪟 **ویندوز** (Electron ۱.۶) | Windows 10/11 | با روشن شدن ویندوز | ✅ | [README](windows-player/README.md) |
+| 🤖 **اندروید** (۱.۷) | Android 4.1+ (API 16) | بعد از بوت | ✅ | [README](android/README.md) |
+| 🍓 **رزبری‌پای** (۱.۰) | Raspberry Pi OS + Chromium | سرویس systemd | ✅ | [README](rpi/hotel-media-player/README.md) |
+| 📺 **تلویزیون هتلی** | webOS / Tizen / Orsay | از پنل Pro:Centric / LYNK | — | [سازگاری تلویزیون](docs/TV-COMPAT-SIGNAGE.md) |
+| 🌐 **مرورگر / کیوسک** | هر مرورگر مدرن | — | — | — |
+
+**در بخش تنظیمات هر کلاینت** (پنجره‌ی راه‌اندازی ویندوز، صفحه‌ی تنظیمات اندروید با پنج بار
+BACK، یا `config.json` روی رزبری‌پای):
+
+- اجرای خودکار بعد از روشن شدن دستگاه
+- بیدار ماندن صفحه و پنهان ماندن نشانگر ماوس
+- قفل‌گاه: مهمان از اپ خارج نشود (Device Owner در اندروید، kiosk در ویندوز/کرومیوم)
+- بررسی خودکار بروزرسانی، فاصله‌ی تلاش دوباره و تازه‌سازی دوره‌ای
+
+جزئیات کامل: [docs/CLIENTS.md](docs/CLIENTS.md) — پلتفرم جدید `rpi` در مهاجرت
+`061_rpi_platform.sql` اضافه شده و پنل آن را می‌شناسد.
 
 ---
 
@@ -466,11 +493,56 @@ FIDS_HTTP_PROXY=          # http://proxy-ip:port (برای سرور خارج ا�
 - **Real-time:** Ratchet WebSocket
 - **Auth:** JWT + Session (dual)
 - **Runtime:** PHP built-in server / Nginx (سرویس ویندوز)
-- **Player Profiles:** modern, android_tv, lg_tv, samsung_tv, kiosk, minimal, legacy
+- **Player Profiles:** modern, android_tv, lg_tv, samsung_tv, orsay_tv, kiosk, minimal, legacy
+- **Clients:** Windows (Electron 29), Android (WebView — API 16+), Raspberry Pi (Python 3 + Chromium kiosk)
 
 ---
 
 ## 📋 Changelog
+
+### v1.39.0 — دادهٔ نمونه و مستند آن
+- 📺 **کانال‌های نمونه** — سه کانال HLS در گروه «نمونه» با آدرس‌های عمومی که دسترسی سرور به هرکدام با `curl` بررسی شده؛ مسیر ساخت، بررسی و جایگزینی‌شان مستند شد
+- 📄 **سند دادهٔ نمونه** — [docs/SAMPLE-DATA.md](docs/SAMPLE-DATA.md): کانال‌ها، رسانه و پلی‌لیست لابی، زمان‌بندی `SCR001` و پیام خوش‌آمد، همراه با دستور بررسی واقعی و SQL بازسازی
+- 🧹 **نکتهٔ عملی** — نمونه‌های `test-streams.mux.dev` روی سرور آزمایشی باز نمی‌شدند (`000`)؛ کانالی که آدرسش از خود سرور جواب ندهد روی تلویزیون هم پخش نمی‌شود
+
+### v1.38.1 — رفع باگ: دستیار اجرایی هر تغییر را برمی‌گرداند
+- 🐛 **بررسی سلامت پس از تغییر** آدرس `/admin/login` را صدا می‌زد که در پنل وجود ندارد و ۴۰۴ می‌گرفت؛ نتیجه اینکه گارد **هر** تغییر دستیار (ساخت پیام، ساخت پلی‌لیست، تغییر تنظیم) را بلا‌فاصله برمی‌گرداند و به کاربر می‌گفت «تغییر انجام نشد». آدرس به `/login` اصلاح شد
+- 🔑 **حذف کلید** — دکمهٔ «حذف کلید» در صفحهٔ دستیار تا کلید اشتباه یا لو‌رفته از `.env` پاک شود
+
+### v1.38.0 — تنظیم دستیار هوشمند از خود پنل
+- ⚙️ **اتصال از پنل** — آدرس سرویس، کلید و مدل دستیار حالا از صفحهٔ «دستیار هوشمند» (`/admin/system/ai`) تنظیم می‌شود و در `.env` ذخیره می‌گردد. پیش از این تنها راه ویرایش دستی `.env` روی SSH بود و روی سرور واقعی همین باعث شده بود بخش دستیار «تنظیم نشده» بماند و هیچ کاری نکند
+- 🔒 **کلید نمایش داده نمی‌شود** — فیلد کلید همیشه خالی است و بعد از ذخیره فقط ۴ کاراکتر آخرش دیده می‌شود
+
+### v1.37.0 — بازبینی و رفع باگ‌های بخش signage
+- 🐛 **پلی‌لیست روی صفحه** — انتخاب پلی‌لیست در صفحهٔ signage ذخیره نمی‌شد (فیلد `current_playlist_id` در لیست مجاز `update` نبود)؛ حالا ذخیره می‌شود و پلی‌لیستِ انتخاب‌شده پخش می‌گردد
+- 🐛 **ترتیب اعتبارسنجی** — `screen_type` حالا پیش از فیلتر کردن داده‌ها اعتبارسنجی می‌شود
+- 🧪 **تست‌ها** — تست‌های موجود (Timeline، SignageVenue) باید همچنان پاس باشند
+
+### v1.36.0 — کلاینت‌ها: ویندوز، اندروید ۴ و رزبری‌پای
+- ⚙️ **بخش تنظیمات کلاینت‌ها** — اجرای خودکار، بیدار ماندن صفحه، مخفی‌کردن نشانگر ماوس،
+  قفل‌گاه، بروزرسانی خودکار، فاصله‌ی تلاش دوباره و تازه‌سازی خودکار؛ روی خود دستگاه ذخیره می‌شود
+- 🪟 **کلاینت ویندوز ۱.۶** — تنظیمات در پنجره‌ی راه‌اندازی، اجرای خودکار با ویندوز
+  (`setLoginItemSettings`)، جلوگیری از خواب نمایشگر، تک‌نمونه‌ای‌شدن و نگهبان بازیابی — [README](windows-player/README.md)
+- 🤖 **کلاینت اندروید ۱.۷** — صفحه‌ی تنظیمات (۵ بار BACK روی پلیر یا دکمه‌ی صفحه‌ی راه‌اندازی)،
+  **پشتیبانی اندروید ۴.۱ تا ۴.۴** (minSdk 16؛ همه‌ی APIهای تازه محافظت‌شده) — [README](android/README.md)
+- 🍓 **کلاینت رزبری‌پای** — پلیر کیوسک پایتون + سرویس systemd + نصب‌کننده — [README](rpi/hotel-media-player/README.md)
+- 🗄️ **دیتابیس** — پلتفرم `rpi` در `screens.platform` (مهاجرت ۰۶۱) و تشخیص خودکار آن در `DeviceService`
+- 🐛 **ورود API** — `POST /api/v1/auth/login` همیشه ۴۰۱ برمی‌گرداند (رمز بررسی نمی‌شد و
+  `loginWithToken` وجود نداشت)؛ حالا JWT معتبر می‌دهد — با تست عملیاتی روی نصب تازه
+- 🐛 **ثبت دستگاه** — `POST /api/v1/devices/tokens` با بدنهٔ فرم خالی برمی‌گرداند و
+  `screen_type` پیش‌فرض نداشت (خطای ۵۰۰)؛ هر دو رفع شدند (پشتیبانی فرم+JSON و مقدار پیش‌فرض `iptv`)
+- 📀 **ISO ۱.۳۶.۰** — `dist/HotelMedia-1.36.0-amd64.iso` + چک‌سام؛ راهنمای کامل نسخه: [docs/RELEASE-1.36.0.md](docs/RELEASE-1.36.0.md)
+
+### v1.35.0 — مهاجرت از سیستم قدیمی + دیزاین‌سیستم سماع
+- ✅ **بدون لایسنس** — همهٔ امکانات باز است؛ هیچ کلید، فعال‌سازی یا سقفی لازم نیست
+  پنل ویرایش سه‌زبانه، ورود از فایل‌های `teletext*.conf` قدیمی
+- 📥 **مهاجرت داده** — `legacy:import`: کانال‌ها، ۳۲۸ اتاق، لوگوها، تنظیمات و PMS قدیمی؛
+  ادغام بی‌خطر (اجرای دوباره چیزی را پاک نمی‌کند) + پیش‌نمایش بدون نوشتن
+- 🔌 **درایور PMS آسا** — `register_view` / `guest_view` / ثبت فیلم با امضای HMAC و پاسخ gzip/base64
+- 🎨 **دیزاین‌سیستم سماع** — پالت رسمی (#4B5F97/#324A7A/#1B2843 + طلایی)، توکن‌های
+  `sama.css`، فوکوس دسترس‌پذیر، چگالی لمسی؛ جزئیات: [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md)
+- 💿 **ISO بدون root** — `deploy/iso/build-iso.py` (pycdlib) برای ساخت ISO نصب خودکار روی ویندوز/لینوکس
+- 🔄 **به‌روزرسانی از مخزن** — `php artisan update:git` و `deploy/update.sh` (پشتیبان → pull → migrate)
 
 ### v1.8.0 — نسخه‌ی کامل (Complete Package)
 - 🏨 **نصب‌کننده‌ی فارسی هتل مدیا** — `Setup-HotelMedia.exe`: تک‌فایل، UI فارسی RTL، صفحه‌ی نام هتل، بدون هیچ پیش‌نیاز، سرویس‌های خودکار، Tray فارسی، صفحه‌ی welcome، rollback و uninstaller با سوال «حذف داده‌ها؟»
@@ -544,3 +616,4 @@ Digital Solutions Provider | Kish Island, Iran
 - [docs/DATABASE-SCHEMA.md](docs/DATABASE-SCHEMA.md) — اسکیمای کامل دیتابیس (تولیدشده از مهاجرت‌ها با `node tools/gen-schema-doc.js`).
 - [docs/API.md](docs/API.md) — فهرست APIها.
 - [docs/INSTALL-ISSUES.md](docs/INSTALL-ISSUES.md) — مشکلات نصب واقعی و درس‌های میدانی.
+- [docs/SAMPLE-DATA.md](docs/SAMPLE-DATA.md) — دادهٔ نمونه (کانال، رسانه، پلی‌لیست، پیام) و روش بازسازی و بررسی آن.

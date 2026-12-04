@@ -5,18 +5,19 @@
  * چرا جدا از layout.php: منو بیش از ۲۰۰ خط از آن فایل را گرفته بود و هر
  * تغییر ساختاری، کل قالب را در معرض خطا می‌گذاشت.
  *
- * دو قاعده که چیدمان زیر از آن‌ها درآمده:
+ * سه قاعده‌ای که چیدمان زیر از آن‌ها درآمده (بازنگری: منو ۱۱ گروه و ۵۴ لینک
+ * شده بود و سه لینک تکراری داشت — «شلوغ» بود):
  *
- *  ۱. مفهوم فنی در منوی اصلی نمی‌آید. «TVHeadend»، «ترنسکد»، «درایور»
- *     برای مدیر هتل معنا ندارند — این‌ها زیر «زیرساخت» در پایین و فقط
- *     برای نقش‌هایی که واقعا به آن‌ها دسترسی دارند دیده می‌شوند.
+ *  ۱. هفت گروه، هر گروه یک کار: صفحه‌ها، محتوا، تلویزیون زنده، مهمان،
+ *     مدیریت، و یک گروه پایانی برای مفاهیم فنی (زیرساخت/تیونر/سیستم که قبلا
+ *     سه گروه جدا بودند و همه یک مخاطب داشتند).
+ *  ۲. هر صفحه یک‌بار. «پیام به اتاق» و «تبلیغات و اعلان‌ها» به یک صفحه
+ *     می‌رفتند و میان‌برهای «تصاویر/ویدیوها» همان کتابخانهٔ رسانه با فیلتر
+ *     بودند؛ هر سه برداشته شدند.
+ *  ۳. مفهوم فنی برای مدیر هتل معنا ندارد: همه‌ی گروه «سیستم و زیرساخت» فقط
+ *     برای نقش فنی دیده می‌شود.
  *
- *  ۲. تلویزیون اتاق و تابلوی عمومی دو تجربه‌ی جدا هستند، هرچند زیرساخت
- *     مشترک دارند: تابلو کار مارکتینگ است، تلویزیون اتاق کار IT هتل.
- *
- * هر لینک اینجا به یک روت واقعا موجود اشاره می‌کند. آیتم‌هایی که در
- * نقشه‌ی محصول هستند ولی صفحه‌شان ساخته نشده (Zone، گروه کانال، قالب‌ها)
- * عمدا اضافه نشده‌اند تا لینک مرده نسازیم؛ در فاز خودشان می‌آیند.
+ * هر لینک اینجا به یک روت واقعا موجود اشاره می‌کند (بازرسی: ۵۱ مسیر، همه ۲۰۰).
  *
  * @var array $authUser
  */
@@ -25,9 +26,13 @@ $isSuper = $role === 'super_admin';
 /* ترنسکد و منابع پخش را خودِ کنترلرشان برای admin هم باز می‌گذارند،
    پس گیت منو هم همان است — وگرنه دسترسی موجود را از admin می‌گرفتیم. */
 $isTech  = in_array($role, ['super_admin', 'admin'], true);
+
+/* تب فعلی صفحهٔ «همه‌ی صفحه‌ها» — برای فعال‌کردن میان‌بر درست */
+$__tab      = (string)($_GET['tab'] ?? '');
+$__onScreens = isActive('/admin/screens') && !isActive('/admin/screens/monitor');
 ?>
 
-<!-- ── اصلی ── -->
+<!-- ══ ۱) اصلی ══ -->
 <div class="sidebar-section"><?= __('nav.section.main') ?></div>
 <a href="/admin/dashboard" class="sidebar-link <?= isActive('/admin/dashboard') ?>">
   <span class="icon"><i class="fas fa-gauge"></i></span> <?= __('nav.dashboard') ?>
@@ -36,16 +41,13 @@ $isTech  = in_array($role, ['super_admin', 'admin'], true);
   <span class="icon"><i class="fas fa-display" style="color:#4ade80;"></i></span> مانیتورینگ
 </a>
 
-<!-- ══ تلویزیون و صفحه‌ها ══ -->
+<!-- ══ ۲) صفحه‌ها و دستگاه‌ها ══ -->
 <div class="sidebar-section">
-  <i class="fas fa-tv" style="margin-left:5px;opacity:.6"></i> تلویزیون و صفحه‌ها
+  <i class="fas fa-tv" style="margin-left:5px;opacity:.6"></i> صفحه‌ها و دستگاه‌ها
 </div>
-<a href="/admin/screens" class="sidebar-link <?= isActive('/admin/screens') && !isActive('/admin/screens/monitor') && !isset($_GET['tab']) ? 'active' : '' ?>">
+<a href="/admin/screens" class="sidebar-link <?= $__onScreens && $__tab === '' ? 'active' : '' ?>">
   <span class="icon"><i class="fas fa-table-list"></i></span> همه‌ی صفحه‌ها
 </a>
-<?php /* همان فهرست با تب از پیش انتخاب‌شده — تب‌ها از قبل در صفحه بودند
-         و اینجا فقط میان‌بر می‌شوند. */ ?>
-<?php $__tab = (string)($_GET['tab'] ?? ''); $__onScreens = isActive('/admin/screens') && !isActive('/admin/screens/monitor'); ?>
 <a href="/admin/screens?tab=iptv" class="sidebar-link <?= $__onScreens && $__tab === 'iptv' ? 'active' : '' ?>">
   <span class="icon"><i class="fas fa-door-open"></i></span> تلویزیون اتاق‌ها <span class="prod-chip iptv">IPTV</span>
 </a>
@@ -62,29 +64,26 @@ $isTech  = in_array($role, ['super_admin', 'admin'], true);
   <span class="icon"><i class="fas fa-object-group"></i></span> گروه‌های صفحه
 </a>
 <?php endif; ?>
-<?php /* دستگاه (جعبهٔ فیزیکی) مشترک بین IPTV و تابلو است؛ قبلا فقط با ماژول IPTV دیده می‌شد
-         و هتل فقط-تابلو راهی برای ثبت دستگاه نداشت. */ ?>
+<?php /* دستگاه (جعبهٔ فیزیکی) مشترک بین IPTV و تابلو است */ ?>
 <a href="/admin/devices" class="sidebar-link <?= isActive('/admin/devices') ?>">
   <span class="icon"><i class="fas fa-satellite-dish"></i></span> ثبت و فرمان دستگاه
 </a>
-
-<?php /* تیزر: اولین چیزی که مهمان هنگام روشن‌کردن تلویزیون می‌بیند */ ?>
 <a href="/admin/intro" class="sidebar-link <?= isActive('/admin/intro') ?>">
   <span class="icon"><i class="fas fa-clapperboard"></i></span> تیزر شروع
 </a>
+<a href="/admin/layouts" class="sidebar-link <?= isActive('/admin/layouts') ?>">
+  <span class="icon"><i class="fas fa-table-cells-large"></i></span> چیدمان‌ها
+</a>
+<a href="/admin/monitor3d" class="sidebar-link <?= isActive('/admin/monitor3d') ?>">
+  <span class="icon"><i class="fas fa-cube"></i></span> مانیتور سه‌بعدی
+</a>
 
-<!-- ══ محتوا — مشترک بین تابلو و اتاق ══ -->
+<!-- ══ ۳) محتوا ══ -->
 <div class="sidebar-section">
   <i class="fas fa-photo-film" style="margin-left:5px;opacity:.6"></i> محتوا
 </div>
 <a href="/admin/media" class="sidebar-link <?= isActive('/admin/media') ?>">
   <span class="icon"><i class="fas fa-folder-open"></i></span> کتابخانه‌ی رسانه
-</a>
-<a href="/admin/media?type=image" class="sidebar-link">
-  <span class="icon"><i class="fas fa-image"></i></span> تصاویر
-</a>
-<a href="/admin/media?type=video" class="sidebar-link">
-  <span class="icon"><i class="fas fa-film"></i></span> ویدیوها
 </a>
 <a href="/admin/playlists" class="sidebar-link <?= isActive('/admin/playlists') ?>">
   <span class="icon"><i class="fas fa-list"></i></span> پلی‌لیست‌ها
@@ -92,24 +91,36 @@ $isTech  = in_array($role, ['super_admin', 'admin'], true);
 <a href="/admin/schedules" class="sidebar-link <?= isActive('/admin/schedules') ?>">
   <span class="icon"><i class="fas fa-calendar"></i></span> زمان‌بندی
 </a>
-<?php /* به `/admin/messages` اشاره می‌کند، نه `/admin/campaigns`.
-         آن صفحه روی جدول `campaigns` بود که هیچ صفحه‌ای نمی‌خواندش و
-         دکمهٔ «پخش»اش فقط پیام موفقیت فلش می‌کرد. این یکی واقعا در هر
-         heartbeat به تلویزیون می‌رسد. */ ?>
+<?php /* به `/admin/messages` اشاره می‌کند، نه `/admin/campaigns` که هیچ صفحه‌ای
+         نمی‌خواندش. «پیام به اتاق» هم همین صفحه بود و حذف شد. */ ?>
 <?php if (\App\Core\Auth::can('messages.view')): ?>
 <a href="/admin/messages" class="sidebar-link <?= isActive('/admin/messages') ?>">
-  <span class="icon"><i class="fas fa-bullhorn"></i></span> تبلیغات و اعلان‌ها
+  <span class="icon"><i class="fas fa-bullhorn"></i></span> تبلیغات و پیام به اتاق
+</a>
+<?php endif; ?>
+<?php if (modOn('menu')): ?>
+<a href="/admin/modules/menu" class="sidebar-link <?= isActive('/admin/modules/menu') ?>">
+  <span class="icon"><i class="fas fa-utensils"></i></span> منوی رستوران
+</a>
+<?php endif; ?>
+<?php if (modOn('hotel')): ?>
+<a href="/admin/modules/hotel" class="sidebar-link <?= isActive('/admin/modules/hotel') ?>">
+  <span class="icon"><i class="fas fa-circle-info"></i></span> اطلاعات و رویدادها
+</a>
+<a href="/admin/content" class="sidebar-link <?= isActive('/admin/content') ?>">
+  <span class="icon"><i class="fas fa-book-open"></i></span> خبر، قرآن، کتاب، دفترچه
 </a>
 <?php endif; ?>
 
-<!-- ══ تلویزیون زنده ══ -->
+<!-- ══ ۴) تلویزیون زنده ══ -->
 <?php if (modOn('iptv')): ?>
 <div class="sidebar-section">
   <i class="fas fa-tower-broadcast" style="margin-left:5px;opacity:.6"></i> تلویزیون زنده
 </div>
 <a href="/admin/iptv" class="sidebar-link <?= isActive('/admin/iptv')
       && !isActive('/admin/iptv/menus') && !isActive('/admin/iptv/rooms')
-      && !isActive('/admin/iptv/tvheadend') && !isActive('/admin/iptv/dvr') ? 'active' : '' ?>">
+      && !isActive('/admin/iptv/tvheadend') && !isActive('/admin/iptv/dvr')
+      && !isActive('/admin/iptv/mosaic') ? 'active' : '' ?>">
   <span class="icon"><i class="fas fa-list-ol"></i></span> کانال‌ها
 </a>
 <a href="/admin/epg" class="sidebar-link <?= isActive('/admin/epg') ?>">
@@ -121,19 +132,17 @@ $isTech  = in_array($role, ['super_admin', 'admin'], true);
 <a href="/admin/cameras" class="sidebar-link <?= isActive('/admin/cameras') ?>">
   <span class="icon"><i class="fas fa-video"></i></span> دوربین مداربسته
 </a>
+<a href="/admin/iptv/mosaic" class="sidebar-link <?= isActive('/admin/iptv/mosaic') ?>">
+  <span class="icon"><i class="fas fa-table-cells-large"></i></span> نمای چندتکه (Mosaic)
+</a>
 <?php endif; ?>
-
-<!-- ══ فیلم و سریال ══ -->
 <?php if (modOn('vod')): ?>
-<div class="sidebar-section">
-  <i class="fas fa-clapperboard" style="margin-left:5px;opacity:.6"></i> فیلم و سریال
-</div>
 <a href="/admin/vod" class="sidebar-link <?= isActive('/admin/vod') ?>">
   <span class="icon"><i class="fas fa-film"></i></span> کتابخانه‌ی فیلم
 </a>
 <?php endif; ?>
 
-<!-- ══ تجربه‌ی مهمان ══ -->
+<!-- ══ ۵) تجربه‌ی مهمان ══ -->
 <?php if (modOn('iptv')): ?>
 <div class="sidebar-section">
   <i class="fas fa-concierge-bell" style="margin-left:5px;opacity:.6"></i> تجربه‌ی مهمان
@@ -153,42 +162,21 @@ $isTech  = in_array($role, ['super_admin', 'admin'], true);
 <a href="/admin/offers" class="sidebar-link <?= isActive('/admin/offers') ?>">
   <span class="icon"><i class="fas fa-ticket"></i></span> تخفیف کسب‌وکارهای اطراف
 </a>
-<a href="/admin/messages" class="sidebar-link <?= isActive('/admin/messages') ?>">
-  <span class="icon"><i class="fas fa-message"></i></span> پیام به اتاق
+<a href="/admin/teletext" class="sidebar-link <?= isActive('/admin/teletext') ?>">
+  <span class="icon"><i class="fas fa-tv"></i></span> تله‌تکست
 </a>
 <?php endif; ?>
 
-<!-- ══ تابلو ══ -->
-<div class="sidebar-section">
-  <i class="fas fa-display" style="margin-left:5px;opacity:.6"></i> تابلو
-</div>
-<a href="/admin/layouts" class="sidebar-link <?= isActive('/admin/layouts') ?>">
-  <span class="icon"><i class="fas fa-table-cells-large"></i></span> چیدمان‌ها
-</a>
-<?php if (modOn('menu')): ?>
-<a href="/admin/modules/menu" class="sidebar-link <?= isActive('/admin/modules/menu') ?>">
-  <span class="icon"><i class="fas fa-utensils"></i></span> منوی رستوران
-</a>
-<?php endif; ?>
-<?php if (modOn('hotel')): ?>
-<a href="/admin/modules/hotel" class="sidebar-link <?= isActive('/admin/modules/hotel') ?>">
-  <span class="icon"><i class="fas fa-circle-info"></i></span> اطلاعات و رویدادها
-</a>
-<a href="/admin/content" class="sidebar-link <?= isActive('/admin/content') ?>">
-  <span class="icon"><i class="fas fa-book-open"></i></span> خبر، قرآن، کتاب، دفترچه
-</a>
-<?php endif; ?>
-<a href="/admin/monitor3d" class="sidebar-link <?= isActive('/admin/monitor3d') ?>">
-  <span class="icon"><i class="fas fa-cube"></i></span> مانیتور سه‌بعدی
-</a>
-
-<!-- ── مدیریت ── -->
+<!-- ══ ۶) مدیریت ══ -->
 <div class="sidebar-section"><?= __('nav.section.admin') ?></div>
 <a href="/admin/users" class="sidebar-link <?= isActive('/admin/users') ?>">
   <span class="icon"><i class="fas fa-users"></i></span> کاربران
 </a>
 <a href="/admin/reports" class="sidebar-link <?= isActive('/admin/reports') ?>">
   <span class="icon"><i class="fas fa-chart-bar"></i></span> گزارش‌ها
+</a>
+<a href="/admin/notifications" class="sidebar-link <?= isActive('/admin/notifications') ?>">
+  <span class="icon"><i class="fas fa-bell"></i></span> اعلان‌ها
 </a>
 <?php /* ساختار هتل یک‌بار موقع راه‌اندازی تعریف می‌شود، نه هر روز. */ ?>
 <?php if ($isSuper): ?>
@@ -216,11 +204,26 @@ $isTech  = in_array($role, ['super_admin', 'admin'], true);
   <span class="icon"><i class="fas fa-book" style="color:#60a5fa;"></i></span> مستندات
 </a>
 
-<!-- ══ زیرساخت — مفاهیم فنی، پایین فهرست و فقط برای نقش فنی ══ -->
+<!-- ══ ۷) سیستم و زیرساخت — فقط نقش فنی ══ -->
 <?php if ($isTech): ?>
 <div class="sidebar-section">
-  <i class="fas fa-server" style="margin-left:5px;opacity:.6"></i> زیرساخت
+  <i class="fas fa-server" style="margin-left:5px;opacity:.6"></i> سیستم و زیرساخت
 </div>
+<?php if ($isSuper): ?>
+<a href="/admin/system/tuner" class="sidebar-link <?= isActive('/admin/system/tuner') ?>">
+  <span class="icon"><i class="fas fa-satellite-dish" style="color:#ef4444;"></i></span> تیونر و اسکن کانال
+</a>
+<?php endif; ?>
+<?php if (modOn('iptv')): ?>
+<a href="/admin/iptv/tvheadend" class="sidebar-link <?= isActive('/admin/iptv/tvheadend') ?>">
+  <span class="icon"><i class="fas fa-tower-cell" style="color:#ef4444;"></i></span> منبع TVHeadend
+</a>
+<?php endif; ?>
+<?php if ($isSuper): ?>
+<a href="/admin/system/drivers" class="sidebar-link <?= isActive('/admin/system/drivers') ?>">
+  <span class="icon"><i class="fas fa-microchip" style="color:#f59e0b;"></i></span> درایور تیونر
+</a>
+<?php endif; ?>
 <?php if (modOn('iptv')): ?>
 <a href="/admin/iptv/screen-groups" class="sidebar-link <?= isActive('/admin/iptv/screen-groups') ?>">
   <span class="icon"><i class="fas fa-layer-group"></i></span> گروه‌های IPTV
@@ -228,11 +231,6 @@ $isTech  = in_array($role, ['super_admin', 'admin'], true);
 <a href="/admin/iptv/test" class="sidebar-link <?= isActive('/admin/iptv/test') ?>">
   <span class="icon"><i class="fas fa-tv"></i></span> تلویزیون آزمایشی
 </a>
-<?php if (!$isSuper): /* مدیر ارشد همین را در گروه «DVB و تیونر» دارد */ ?>
-<a href="/admin/iptv/tvheadend" class="sidebar-link <?= isActive('/admin/iptv/tvheadend') ?>">
-  <span class="icon"><i class="fas fa-tower-cell"></i></span> منابع پخش زنده
-</a>
-<?php endif; ?>
 <?php endif; ?>
 <?php if (modOn('vod')): ?>
 <a href="/admin/transcoder" class="sidebar-link <?= isActive('/admin/transcoder') ?>">
@@ -242,41 +240,28 @@ $isTech  = in_array($role, ['super_admin', 'admin'], true);
 <a href="/admin/app" class="sidebar-link <?= isActive('/admin/app') ?>">
   <span class="icon"><i class="fab fa-android" style="color:#4ade80;"></i></span> اپ Android
 </a>
-<?php endif; ?>
-
 <?php if ($isSuper): ?>
-<!-- DVB مهم‌ترین بخش IPTV است؛ منوی جدا و بالای بخش سیستم -->
-<div class="sidebar-section">
-  <i class="fas fa-satellite-dish" style="margin-left:5px;opacity:.6"></i> DVB و تیونر
-</div>
-<a href="/admin/system/tuner" class="sidebar-link <?= isActive('/admin/system/tuner') ?>">
-  <span class="icon"><i class="fas fa-satellite-dish" style="color:#ef4444;"></i></span> تیونر و اسکن کانال
-</a>
-<a href="/admin/iptv/tvheadend" class="sidebar-link <?= isActive('/admin/iptv/tvheadend') ?>">
-  <span class="icon"><i class="fas fa-tower-cell" style="color:#ef4444;"></i></span> منبع TVHeadend
-</a>
-<a href="/admin/system/drivers" class="sidebar-link <?= isActive('/admin/system/drivers') ?>">
-  <span class="icon"><i class="fas fa-microchip" style="color:#f59e0b;"></i></span> درایور تیونر
-</a>
-<div class="sidebar-section">
-  <i class="fas fa-gear" style="margin-left:5px;opacity:.6"></i> سیستم
-</div>
 <a href="/admin/system/ai" class="sidebar-link <?= isActive('/admin/system/ai') ?>">
   <span class="icon"><i class="fas fa-wand-magic-sparkles" style="color:#a855f7;"></i></span> دستیار هوشمند
+</a>
+<a href="/admin/system/agent" class="sidebar-link <?= isActive('/admin/system/agent') ?>">
+  <span class="icon"><i class="fas fa-hand" style="color:#22c55e;"></i></span> OpenHand — عامل اجرایی
 </a>
 <a href="/admin/system/update" class="sidebar-link <?= isActive('/admin/system/update') ?>">
   <span class="icon"><i class="fas fa-cloud-arrow-down" style="color:#4098db;"></i></span>
   به‌روزرسانی سیستم
 </a>
-<?php /* دو صفحه‌ی عمدا جدا: این «الان چه خراب است» را می‌گوید و
-         لاگ «چه اتفاقی افتاده بود» را. قاطی‌کردنشان یعنی برای دیدن
-         وضعیت سرویس باید لای هزار خط لاگ گشت. */ ?>
+<a href="/admin/legacy" class="sidebar-link <?= isActive('/admin/legacy') ?>">
+  <span class="icon"><i class="fas fa-arrow-right-to-bracket" style="color:#94A4C7;"></i></span> مهاجرت از سیستم قدیمی
+</a>
+<?php /* «الان چه خراب است» با «چه اتفاقی افتاده بود» قاطی نمی‌شود. */ ?>
 <a href="/admin/system/diagnostics" class="sidebar-link <?= isActive('/admin/system/diagnostics') ?>">
   <span class="icon"><i class="fas fa-stethoscope" style="color:#22c55e;"></i></span> وضعیت سرور و شبکه
 </a>
 <a href="/admin/system/logs" class="sidebar-link <?= isActive('/admin/system/logs') ?>">
   <span class="icon"><i class="fas fa-bug" style="color:#f59e0b;"></i></span> لاگ و عیب‌یابی
 </a>
+<?php endif; ?>
 <?php endif; ?>
 
 <!-- فضای پایین -->

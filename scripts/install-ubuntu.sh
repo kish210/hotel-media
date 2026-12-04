@@ -178,6 +178,14 @@ install_tvheadend() {
         # رمز برای tvheadend:setup و پایش ذخیره می‌شود — بی ذخیره‌اش
         # برنامه نمی‌تواند وصل شود.
         TVH_USER=hotelmedia
+        # دسترسی به /dev/dvb: بستهٔ tvheadend کاربر hts را در گروه video
+        # نمی‌گذارد؛ بی این، تیونر USB در سیستم هست ولی TVHeadend هیچ
+        # آداپتوری نمی‌بیند و اپراتور باید خودش دنبالش بگردد.
+        usermod -aG video hts >/dev/null 2>&1 || true
+        # همان فایلی که نصب‌کننده‌ی production می‌نویسد، با همان قالب
+        mkdir -p /etc/hotel-media
+        printf 'TVH_USER=%s\nTVH_PASS=%s\n' "$TVH_USER" "$TVH_PASS" > /etc/hotel-media/tvheadend.cred
+        chmod 600 /etc/hotel-media/tvheadend.cred
         c_ok "حساب ادمین TVHeadend ساخته شد"
     else
         c_warn "حساب TVHeadend ساخته نشد (آخرین خطوط $LOG را ببینید)"
@@ -289,11 +297,26 @@ PLAYER_SYNC_INTERVAL=30
 BCRYPT_ROUNDS=12
 SESSION_LIFETIME=28800
 ENV
+
+    # اعتبارنامهٔ TVHeadend که همین نصب ساخته شد. برنامه برای «ثبت خودکار»
+    # منبع (TvheadendTunerService::autoRegister) همین‌ها را می‌خواند؛
+    # بی آن، تیونر نصب بود ولی صفحهٔ تیونر خالی می‌ماند.
+    if [ -n "${TVH_PASS:-}" ]; then
+        printf '\nTVH_URL=http://127.0.0.1:9981\nTVH_USER=%s\nTVH_PASS=%s\nTVH_PRESET=%s\n' \
+            "${TVH_USER:-hotelmedia}" "$TVH_PASS" "${TVH_PRESET:-kish}" >> "$APP_DIR/.env"
+    fi
     chown www-data:www-data "$APP_DIR/.env"
     chmod 640 "$APP_DIR/.env"
     c_ok ".env ساخته شد"
 else
     c_ok ".env موجود دست‌نخورده ماند"
+    # .env قدیمی (نصب قبلی) — اگر TVHeadend تازه ساخته شده و کلیدش نیست، اضافه کن
+    if [ -n "${TVH_PASS:-}" ] && ! grep -q '^TVH_PASS=' "$APP_DIR/.env" 2>/dev/null; then
+        printf '\nTVH_URL=http://127.0.0.1:9981\nTVH_USER=%s\nTVH_PASS=%s\nTVH_PRESET=%s\n' \
+            "${TVH_USER:-hotelmedia}" "$TVH_PASS" "${TVH_PRESET:-kish}" >> "$APP_DIR/.env"
+        chown www-data:www-data "$APP_DIR/.env"
+        c_ok "اعتبارنامهٔ TVHeadend در .env ثبت شد"
+    fi
 fi
 
 # ── ۵) PHP-FPM ───────────────────────────────────────────────────

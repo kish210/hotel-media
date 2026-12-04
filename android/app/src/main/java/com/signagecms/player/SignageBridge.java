@@ -18,13 +18,20 @@ public class SignageBridge {
     private final Context ctx;
     private final MainActivity activity;
     private final KioskManager kiosk;
-    private final ExternalInputManager inputs;
+    private ExternalInputManager inputs;
 
     public SignageBridge(MainActivity act) {
         this.ctx = act;
         this.activity = act;
         this.kiosk = new KioskManager(act);
-        this.inputs = new ExternalInputManager(act);
+        /* ورودی‌های HDMI روی TvInputManager سوارند که از API 21 است.
+           روی اندروید ۴ این کلاس وجود ندارد، پس اصلا ساخته نمی‌شود —
+           ساختنش می‌تواند بارگذاری کلاس را با NoClassDefFoundError
+           بشکند. */
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            try { this.inputs = new ExternalInputManager(act); }
+            catch (Throwable t) { this.inputs = null; }
+        }
     }
 
     @JavascriptInterface
@@ -32,7 +39,8 @@ public class SignageBridge {
         return "{\"model\":\"" + android.os.Build.MODEL + "\"," +
                "\"brand\":\"" + android.os.Build.BRAND + "\"," +
                "\"os\":\"Android " + android.os.Build.VERSION.RELEASE + "\"," +
-               "\"app\":\"SignageCMS Android\"}";
+               "\"sdk\":" + android.os.Build.VERSION.SDK_INT + "," +
+               "\"app\":\"SignageCMS Android\",\"appVersion\":\"1.7.0\"}";
     }
 
     @JavascriptInterface
@@ -53,6 +61,20 @@ public class SignageBridge {
     @JavascriptInterface
     public void reloadApp() {
         activity.runOnUiThread(() -> activity.recreate());
+    }
+
+    // ── تنظیمات دستگاه ────────────────────────────────────────────
+
+    /** تنظیمات محلی به صورت JSON (اجرای خودکار، قفل‌گاه، بیدار ماندن…) */
+    @JavascriptInterface
+    public String getSettings() {
+        return PlayerSettings.of(ctx).toJson();
+    }
+
+    /** باز کردن بخش تنظیمات — فقط از پنل تکنسین صدا زده شود */
+    @JavascriptInterface
+    public void openSettings() {
+        activity.runOnUiThread(activity::openSettings);
     }
 
     @JavascriptInterface
@@ -109,7 +131,7 @@ public class SignageBridge {
      */
     @JavascriptInterface
     public String listInputs() {
-        return inputs.listJson();
+        return inputs != null ? inputs.listJson() : "[]";
     }
 
     /**
@@ -119,7 +141,7 @@ public class SignageBridge {
      */
     @JavascriptInterface
     public boolean switchInput(String inputId) {
-        if (!inputs.isKnownInput(inputId)) return false;
+        if (inputs == null || !inputs.isKnownInput(inputId)) return false;
         final boolean[] ok = { false };
         final java.util.concurrent.CountDownLatch done =
             new java.util.concurrent.CountDownLatch(1);

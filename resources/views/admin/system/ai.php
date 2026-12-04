@@ -32,18 +32,35 @@
 <div class="ai-card">
   <div class="ai-h"><i class="fas fa-plug ml-1" style="color:#22c55e;"></i>اتصال</div>
   <?php if (!$status['enabled']): ?>
-    <div class="ai-note" style="color:#fbbf24;">
-      تنظیم نشده. در فایل <code>.env</code> سرور این‌ها را بگذارید و صفحه را تازه کنید:
-      <div class="ai-ltr" style="margin-top:8px;font-family:ui-monospace,monospace;font-size:11.5px;">
-        AI_ENABLED=true<br>AI_BASE_URL=https://…/v1<br>AI_API_KEY=…<br>AI_MODEL=
-      </div>
+    <div class="ai-note" style="color:#fbbf24;margin-bottom:12px;">
+      هنوز به سرویس مدل وصل نشده. آدرس و کلید را همین‌جا وارد کنید (در فایل <code>.env</code> سرور ذخیره می‌شود).
+      کلید بعد از ذخیره هیچ‌جا نمایش داده نمی‌شود.
     </div>
-  <?php else: ?>
-    <div class="ai-note">
-      آدرس: <span class="ai-ltr"><?= e($status['base_url']) ?></span><br>
-      کلید: <span class="ai-ltr"><?= e($status['key_hint']) ?></span>
+  <?php endif; ?>
+  <div class="ai-row" style="margin-top:4px;">
+    <input id="ai-base" class="form-input ai-ltr" style="flex:1;min-width:240px;" dir="ltr"
+           placeholder="https://gateway.example.com/v1" value="<?= e($status['base_url']) ?>">
+  </div>
+  <div class="ai-row" style="margin-top:8px;">
+    <input id="ai-key" class="form-input ai-ltr" style="flex:1;min-width:240px;" dir="ltr" type="password"
+           autocomplete="off" placeholder="<?= $status['key_hint'] !== '' ? 'کلید ذخیره شده — برای تغییر مقدار تازه بدهید' : 'کلید API' ?>">
+    <input id="ai-model-in" class="form-input ai-ltr" style="max-width:260px;" dir="ltr"
+           placeholder="نام مدل" value="<?= e($status['model']) ?>">
+  </div>
+  <div class="ai-row" style="margin-top:10px;">
+    <label class="ai-note"><input type="checkbox" id="ai-on" <?= $status['enabled'] ? 'checked' : '' ?>> دستیار فعال باشد</label>
+    <button class="btn-primary text-sm" onclick="saveConfig()"><i class="fas fa-floppy-disk ml-1"></i>ذخیرهٔ اتصال</button>
+    <?php if ($status['key_hint'] !== ''): ?>
+      <button class="btn-ghost text-sm" onclick="clearKey()"><i class="fas fa-trash ml-1"></i>حذف کلید</button>
+    <?php endif; ?>
+    <span id="ai-cstat" class="ai-note"></span>
+  </div>
+
+  <?php if ($status['enabled']): ?>
+    <div class="ai-note" style="margin-top:12px;">
+      کلید ذخیره‌شده: <span class="ai-ltr"><?= e($status['key_hint']) ?></span>
     </div>
-    <div class="ai-row" style="margin-top:12px;">
+    <div class="ai-row" style="margin-top:10px;">
       <select id="ai-model" class="form-input ai-ltr" style="max-width:320px;">
         <option value=""><?= $status['model'] !== '' ? e($status['model']) : '— مدل را انتخاب کنید —' ?></option>
       </select>
@@ -70,6 +87,13 @@
     <input id="ai-q" class="form-input" style="flex:1;min-width:260px;"
            placeholder="مثلا: چرا تابلوی لابی تصویر ندارد؟ (خالی بگذارید تا کل وضعیت بررسی شود)">
     <button class="btn-primary text-sm" id="ai-go" onclick="ask()"><i class="fas fa-paper-plane ml-1"></i>بررسی</button>
+    <?php /* با این تیک، دستیار فقط پیشنهاد نمی‌دهد: با اختیار همین مدیر
+             ارشد تغییر را انجام می‌دهد (OpenHand) و هر تغییر بازگشت‌پذیر
+             است. */ ?>
+    <label class="ai-note" style="display:flex;align-items:center;gap:6px;margin-top:8px;cursor:pointer;">
+      <input type="checkbox" id="ai-exec" checked>
+      اجرا با OpenHand — تغییرهای مجاز واقعا اعمال می‌شوند و از «عامل اجرایی» قابل بازگردانی‌اند
+    </label>
   </div>
   <div id="ai-out" style="margin-top:14px;"></div>
 </div>
@@ -97,9 +121,12 @@ async function loadModels() {
   try {
     const list = await call('/admin/system/ai/models');
     const cur = <?= json_encode($status['model'] ?? '') ?>;
+    /* مدل ذخیره‌شده اگر در فهرست سرویس نباشد بازهم باید دیده شود؛ وگرنه
+       کادر خالی می‌ماند و «ذخیرهٔ مدل» عملا کاری نمی‌کند. */
+    const all = (cur && !list.includes(cur)) ? [cur].concat(list) : list;
     $('ai-model').innerHTML = '<option value="">— انتخاب کنید —</option>' +
-      list.map(m => `<option value="${esc(m)}"${m === cur ? ' selected' : ''}>${esc(m)}</option>`).join('');
-    $('ai-mstat').textContent = list.length + ' مدل';
+      all.map(m => `<option value="${esc(m)}"${m === cur ? ' selected' : ''}>${esc(m)}${list.includes(m) ? '' : ' (در فهرست سرویس نیست)'}</option>`).join('');
+    $('ai-mstat').textContent = list.length + ' مدل' + (cur && !list.includes(cur) ? ' — مدل فعلی در فهرست نیست' : '');
   } catch (e) { $('ai-mstat').textContent = '✗ ' + e.message; }
 }
 
@@ -116,8 +143,21 @@ async function ask() {
   const btn = $('ai-go'); btn.disabled = true;
   $('ai-out').innerHTML = '<div class="ai-note"><i class="fas fa-spinner fa-spin ml-1"></i>در حال بررسی… (ممکن است چند ثانیه طول بکشد)</div>';
   try {
-    const d = await call('/admin/system/ai/ask', new URLSearchParams({ question: $('ai-q').value }));
+    const exec = $('ai-exec') && $('ai-exec').checked ? '1' : '0';
+    const d = await call('/admin/system/ai/ask', new URLSearchParams({ question: $('ai-q').value, execute: exec }));
     let html = '<div class="ai-answer">' + esc(d.answer) + '</div>';
+
+    /* گام‌هایی که عامل اجرا کرد؛ با شناسهٔ بازگشت برای برگرداندن */
+    if (d.steps && d.steps.length) {
+      html += '<div class="ai-h" style="margin-top:16px;">کارهایی که انجام شد</div>';
+      d.steps.forEach(st => {
+        html += '<div class="ai-sug"><div style="font-size:12.5px;color:' + (st.ok ? '#22c55e' : '#f87171') + ';">' +
+          (st.ok ? '✓' : '✗') + ' ' + esc(st.tool) + ' — ' + esc(st.message) + '</div>' +
+          (st.change_id ? '<div class="ai-note ai-ltr" style="font-size:11px;">شناسهٔ بازگشت: ' + esc(st.change_id) + '</div>' : '') +
+          '</div>';
+      });
+      html += '<div class="ai-note" style="margin-top:8px;">برای برگرداندن هر تغییر: <a href="/admin/system/agent" style="color:#60a5fa;">OpenHand — عامل اجرایی</a></div>';
+    }
     if (d.suggestions && d.suggestions.length) {
       html += '<div class="ai-h" style="margin-top:16px;">تغییرهای پیشنهادی</div>' +
         '<div class="ai-note">هیچ‌کدام اعمال نشده‌اند. هر کدام را که خواستید تأیید کنید.</div>';
@@ -143,6 +183,39 @@ async function ask() {
   btn.disabled = false;
 }
 
+async function saveConfig() {
+  const st = $('ai-cstat');
+  st.textContent = ' در حال ذخیره…';
+  try {
+    const d = await call('/admin/system/ai/config', new URLSearchParams({
+      base_url: $('ai-base').value.trim(),
+      api_key:  $('ai-key').value.trim(),
+      model:    $('ai-model-in').value.trim(),
+      enabled:  $('ai-on').checked ? '1' : '0',
+    }));
+    st.textContent = ' ✓ ' + (d.message || 'ذخیره شد');
+    setTimeout(() => location.reload(), 700);
+  } catch (e) {
+    st.textContent = ' ✗ ' + e.message;
+  }
+}
+
+async function clearKey() {
+  if (!confirm('کلید ذخیره‌شده از .env پاک شود؟ دستیار خاموش می‌شود.')) return;
+  const st = $('ai-cstat');
+  st.textContent = ' در حال حذف…';
+  try {
+    await call('/admin/system/ai/config', new URLSearchParams({
+      base_url: $('ai-base').value.trim(),
+      model:    $('ai-model-in').value.trim(),
+      enabled:  '0',
+      clear_key: '1',
+    }));
+    st.textContent = ' ✓ کلید حذف شد';
+    setTimeout(() => location.reload(), 700);
+  } catch (e) { st.textContent = ' ✗ ' + e.message; }
+}
+
 async function applySug(i, s) {
   const st = $('sug-st-' + i); st.textContent = ' در حال اعمال…';
   try {
@@ -150,5 +223,9 @@ async function applySug(i, s) {
     st.textContent = ' ✓ ' + (d.message || 'اعمال شد');
   } catch (e) { st.textContent = ' ✗ ' + e.message; }
 }
+
+/* فهرست مدل‌ها هنگام باز شدن صفحه خوانده شود؛ قبلا فقط با دکمه و
+   کادر خالی می‌ماند. */
+if (document.getElementById('ai-model')) loadModels();
 </script>
 <?php include VIEWS_PATH . '/partials/layout_footer.php'; ?>

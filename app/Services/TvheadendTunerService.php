@@ -51,12 +51,94 @@ final class TvheadendTunerService
         ];
     }
 
-    /** منبع فعال TVHeadend این tenant (یا null). */
+    /**
+     * منبع فعال TVHeadend این tenant.
+     *
+     * اگر هیچ منبعی ثبت نشده باشد، اول تلاش می‌کند TVHeadend همین سرور را
+     * خودکار ثبت کند (autoRegister) — پیش از این، نصب‌کننده حساب TVHeadend
+     * را می‌ساخت ولی صفحهٔ «تیونر و اسکن کانال» خالی می‌ماند تا کسی دستی
+     * سرور را اضافه کند؛ یعنی نصب «کامل» بود و IPTV بی‌صدا خراب.
+     */
     public function source(int $tenantId): ?array
     {
         $db = \App\Core\Database::getInstance();
         $r = $db->row('SELECT * FROM tvheadend_sources WHERE tenant_id = ? AND is_active = 1 ORDER BY id LIMIT 1', [$tenantId]);
-        return $r ?: null;
+        if ($r) return $r;
+        return $this->autoRegister($tenantId);
+    }
+
+    /**
+     * ثبت خودکار TVHeadend محلی (اولین بار).
+     *
+     * فقط وقتی چیزی ثبت می‌شود که TVHeadend همین سرور واقعا بالا باشد و
+     * اعتبارنامه‌اش جواب ۲۰۰ بدهد؛ وگرنه ردیفِ بی‌مصرف ساخته نمی‌شود.
+     * اعتبارنامه از دو جا خوانده می‌شود: `.env` (TVH_USER/TVH_PASS که
+     * نصب‌کننده می‌نویسد) و سپس `/etc/hotel-media/tvheadend.cred`.
+     */
+    public function autoRegister(int $tenantId): ?array
+    {
+        [$user, $pass] = $this->installerCredentials();
+        $url = rtrim((string)env('TVH_URL', 'http://127.0.0.1:9981'), '/');
+
+        $info = $this->probeServer($url, $user, $pass);
+        if ($info === null) return null;   // TVHeadend بالا نیست یا رمز جواب نمی‌دهد
+
+        $db = \App\Core\Database::getInstance();
+        try {
+            $id = $db->insert('tvheadend_sources', [
+                'tenant_id'      => $tenantId,
+                'name'           => 'TVHeadend همین سرور',
+                'server_url'     => $url,
+                'username'       => $user !== '' ? $user : null,
+                'password'       => $pass !== '' ? $pass : null,
+                'stream_profile' => 'pass',
+                'is_active'      => 1,
+            ]);
+        } catch (\Throwable) {
+            return null;
+        }
+        return $db->row('SELECT * FROM tvheadend_sources WHERE id = ?', [(int)$id]) ?: null;
+    }
+
+    /** @return array{0:string,1:string} کاربر و رمز TVHeadend از تنظیمات نصب */
+    private function installerCredentials(): array
+    {
+        $user = trim((string)env('TVH_USER', ''));
+        $pass = (string)env('TVH_PASS', '');
+        if ($user !== '' && $pass !== '') return [$user, $pass];
+
+        /* فایل اعتبارنامهٔ نصب (روت/۶۰۰) معمولا از پول PHP-FPM خوانده
+           نمی‌شود؛ فقط وقتی امتحان می‌شود که .env خالی باشد. */
+        $f = '/etc/hotel-media/tvheadend.cred';
+        if (is_readable($f)) {
+            foreach (preg_split('/\r?\n/', (string)@file_get_contents($f)) ?: [] as $line) {
+                if (str_starts_with($line, 'TVH_USER=')) $user = trim(substr($line, 9));
+                elseif (str_starts_with($line, 'TVH_PASS=')) $pass = trim(substr($line, 9));
+            }
+        }
+        return [$user, $pass];
+    }
+
+    /** پاسخ ۲۰۰ با آدرس و اعتبارنامه — null اگر TVHeadend در دسترس نبود. */
+    private function probeServer(string $url, string $user, string $pass): ?array
+    {
+        $headers = "Connection: close\r\n";
+        if ($user !== '') {
+            $headers .= 'Authorization: Basic ' . base64_encode($user . ':' . $pass) . "\r\n";
+        }
+        $ctx = stream_context_create(['http' => [
+            'timeout' => 4,
+            'header'  => $headers,
+            'ignore_errors' => true,
+        ]]);
+        $body = @file_get_contents($url . '/api/serverinfo', false, $ctx);
+        if ($body === false) return null;
+        $code = 0;
+        foreach ($http_response_header ?? [] as $h) {
+            if (preg_match('#^HTTP/\S+ (\d+)#', $h, $m)) { $code = (int)$m[1]; break; }
+        }
+        if ($code !== 200) return null;
+        return json_decode($body, true) ?: [];
     }
 
     /**
@@ -116,6 +198,30 @@ final class TvheadendTunerService
             ];
         }
         usort($out['muxes'], static fn($a, $b) => $a['mhz'] <=> $b['mhz']);
+
+        /* اطلاعات خودِ سرور و بینندگان فعال — همان چیزهایی که TVHeadend
+           در وب‌خودش نشان می‌دهد و اپراتور برای عیب‌یابی و پایش لازم دارد. */
+        $si = $this->tvh->call($src, 'serverinfo');
+        if ($si['ok']) {
+            $out['server'] = [
+                'name'    => (string)($si['data']['name'] ?? 'TVHeadend'),
+                'version' => (string)($si['data']['sw_version'] ?? ''),
+                'uptime'  => (int)($si['data']['uptime'] ?? 0),
+            ];
+        }
+
+        $out['subs'] = [];
+        $sb = $this->tvh->call($src, 'status/subscriptions');
+        foreach (($sb['data']['entries'] ?? []) as $s) {
+            $out['subs'][] = [
+                'channel' => (string)($s['channel'] ?? $s['service'] ?? ''),
+                'user'    => (string)($s['username'] ?? $s['user'] ?? ''),
+                'host'    => (string)($s['hostname'] ?? $s['peer'] ?? ''),
+                'state'   => (string)($s['state'] ?? ''),
+                'errors'  => (int)($s['errors'] ?? 0),
+            ];
+        }
+
         return $out;
     }
 
@@ -193,7 +299,10 @@ final class TvheadendTunerService
 
         $st = $this->status($src);
         if (!$st['reachable']) return $fail('TVHeadend در دسترس نیست: ' . $st['error']);
-        if (!$st['inputs']) return $fail('تیونری دیده نشد. دستگاه را وصل کنید و درایور را از «درایورها» نصب کنید.');
+        /* سخت‌افزار تیونر را از درخت فرانت‌اندها می‌خوانیم، نه از status/inputs؛
+           inputs فقط اشتراک‌های فعال (پخش در جریان) را نشان می‌دهد و روی نصب تازه
+           همیشه خالی است — با آن، «راه‌اندازی» پیش از اولین پخش همیشه رد می‌شد. */
+        if (!$st['frontends']) return $fail('تیونری دیده نشد. دستگاه را وصل کنید و درایور را از «درایورها» نصب کنید.');
 
         $net = $this->network($src);
         if ($net) {
@@ -276,13 +385,42 @@ final class TvheadendTunerService
         }
         if (!$uuids) return ['ok' => true, 'message' => 'سرویس بی‌کانال نیست', 'services' => 0];
 
-        $r = $this->tvh->call($src, 'service/mapper/save', ['node' => [
-            'services' => $uuids, 'encrypted' => false, 'merge_same_name' => false,
-            'check_availability' => false, 'type_tags' => true, 'provider_tags' => false,
-            'network_tags' => false,
-        ]]);
-        return $r['ok']
-            ? ['ok' => true, 'message' => count($uuids) . ' سرویس به کانال تبدیل شد', 'services' => count($uuids)]
-            : ['ok' => false, 'message' => $r['error'], 'services' => 0];
+        /* دسته‌بندی لازم است: TVHeadend درخواست GET با URL بلندتر از ~۱ کیلوبایت
+           را با 403 رد می‌کند (روی نصب واقعی: ۲۰ سرویس 403، ۱۰ سرویس 200).
+           با فرستادن همهٔ ۴۵ سرویس در یک درخواست، «تبدیل سرویس به کانال»
+           همیشه شکست می‌خورد و پیام گمراه‌کنندهٔ «رمز پذیرفته نشد» می‌داد. */
+        $mapped = 0;
+        foreach (array_chunk($uuids, 10) as $chunk) {
+            $r = $this->tvh->call($src, 'service/mapper/save', ['node' => [
+                'services' => $chunk, 'encrypted' => false, 'merge_same_name' => false,
+                'check_availability' => false, 'type_tags' => true, 'provider_tags' => false,
+                'network_tags' => false,
+            ]]);
+            if (!$r['ok']) return ['ok' => false, 'message' => $r['error'], 'services' => $mapped];
+            $mapped += count($chunk);
+        }
+
+        /* ساخت کانال در TVHeadend غیرهمزمان است. اگر بلافاصله sync شود،
+           فقط بخشی از کانال‌ها وجود دارند (روی نصب واقعی: بار اول ۱۱ از ۲۵).
+           پس تا وقتی همهٔ سرویس‌های همین درخواست کانال گرفته‌اند صبر می‌کنیم،
+           با سقف ۳۰ ثانیه تا درخواست هیچ‌وقت معلق نماند. */
+        $pending = count($uuids);
+        $deadline = microtime(true) + 30;
+        while (true) {
+            $g2 = $this->tvh->call($src, 'mpegts/service/grid', ['limit' => 5000]);
+            $pending = 0;
+            if ($g2['ok']) {
+                $lookup = array_flip($uuids);
+                foreach (($g2['data']['entries'] ?? []) as $s) {
+                    if (isset($lookup[(string)($s['uuid'] ?? '')]) && empty($s['channel'])) $pending++;
+                }
+            }
+            if ($pending === 0 || microtime(true) >= $deadline) break;
+            usleep(700000);
+        }
+
+        $done = max(0, count($uuids) - $pending);
+        return ['ok' => true, 'message' => $done . ' سرویس به کانال تبدیل شد'
+                 . ($pending > 0 ? " ($pending در صف TVHeadend)" : ''), 'services' => $done];
     }
 }

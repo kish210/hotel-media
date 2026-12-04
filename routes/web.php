@@ -277,11 +277,20 @@ $router->group(['prefix' => '/admin', 'middleware' => [AuthMiddleware::class, \A
     $r->get('/system/ai',              [\App\Controllers\Web\AiController::class, 'index']);
     $r->get('/system/ai/models',       [\App\Controllers\Web\AiController::class, 'models']);
     $r->post('/system/ai/model',       [\App\Controllers\Web\AiController::class, 'setModel'], [CsrfMiddleware::class]);
+    $r->post('/system/ai/config',      [\App\Controllers\Web\AiController::class, 'saveConfig'], [CsrfMiddleware::class]);
     $r->post('/system/ai/ask',         [\App\Controllers\Web\AiController::class, 'ask'],      [CsrfMiddleware::class]);
     $r->post('/system/ai/apply',       [\App\Controllers\Web\AiController::class, 'apply'],    [CsrfMiddleware::class]);
+    // ── OpenHand — عامل اجرایی (فقط super_admin) ─────────────
+    // هر تغییر این بخش در سرویس با پشتیبان و بازگشت خودکار انجام می‌شود
+    $r->get('/system/agent',              [\App\Controllers\Web\OpenHandController::class, 'index']);
+    $r->post('/system/agent/chat',        [\App\Controllers\Web\OpenHandController::class, 'chat'],     [CsrfMiddleware::class]);
+    $r->post('/system/agent/rollback',    [\App\Controllers\Web\OpenHandController::class, 'rollback'], [CsrfMiddleware::class]);
+    $r->post('/system/agent/reset',       [\App\Controllers\Web\OpenHandController::class, 'reset'],    [CsrfMiddleware::class]);
+    $r->get('/system/agent/changes',      [\App\Controllers\Web\OpenHandController::class, 'changes']);
     $r->get('/system/tuner',          [\App\Controllers\Web\TunerController::class, 'index']);
     $r->get('/system/tuner/status',   [\App\Controllers\Web\TunerController::class, 'status']);
     $r->post('/system/tuner/setup',   [\App\Controllers\Web\TunerController::class, 'setup'],  [CsrfMiddleware::class]);
+    $r->post('/system/tuner/autosetup', [\App\Controllers\Web\TunerController::class, 'autoSetup'], [CsrfMiddleware::class]);
     $r->post('/system/tuner/scan',    [\App\Controllers\Web\TunerController::class, 'scan'],   [CsrfMiddleware::class]);
     $r->post('/system/tuner/import',  [\App\Controllers\Web\TunerController::class, 'import'], [CsrfMiddleware::class]);
     $r->get('/system/diagnostics/json', [\App\Controllers\Web\DiagnosticsController::class, 'json']);
@@ -381,6 +390,12 @@ $router->group(['prefix' => '/admin', 'middleware' => [\App\Middleware\AuthMiddl
     $r->post('/iptv/groups',             [\App\Controllers\Web\IPTVController::class, 'storeGroup']);
     $r->post('/iptv/groups/{id}/delete', [\App\Controllers\Web\IPTVController::class, 'deleteGroup']);
     $r->post('/iptv/assign-group',       [\App\Controllers\Web\IPTVController::class, 'assignGroup']);
+    // ── نمای چندتکه (Mosaic): چند دوربین در یک کانال پخش زنده ─────
+    $r->get('/iptv/mosaic',             [\App\Controllers\Web\MosaicController::class, 'index']);
+    $r->post('/iptv/mosaic',            [\App\Controllers\Web\MosaicController::class, 'store'], [CsrfMiddleware::class]);
+    $r->post('/iptv/mosaic/{id}/start', [\App\Controllers\Web\MosaicController::class, 'start'], [CsrfMiddleware::class]);
+    $r->post('/iptv/mosaic/{id}/stop',  [\App\Controllers\Web\MosaicController::class, 'stop'], [CsrfMiddleware::class]);
+    $r->post('/iptv/mosaic/{id}/delete',[\App\Controllers\Web\MosaicController::class, 'delete'], [CsrfMiddleware::class]);
     // ── IPTV Menus ─────────────────────────────────────────────
     $r->get('/iptv/menus',          [\App\Controllers\Web\IptvMenuWebController::class, 'index']);
     // ── IPTV Rooms ─────────────────────────────────────────────
@@ -391,6 +406,17 @@ $router->group(['prefix' => '/admin', 'middleware' => [\App\Middleware\AuthMiddl
     $r->get('/reservations',        [\App\Controllers\Web\ReservationWebController::class, 'index']);
     $r->get('/offers',              [\App\Controllers\Web\OfferWebController::class, 'index']);
     $r->get('/content',             [\App\Controllers\Web\ContentWebController::class, 'index']);
+
+    // ── تله‌تکست — متن ۴۰×۲۳ روی تلویزیون اتاق ─────────────────
+    $r->get('/teletext',                    [\App\Controllers\Web\TeletextController::class, 'index']);
+    $r->post('/teletext',                   [\App\Controllers\Web\TeletextController::class, 'save'],    [CsrfMiddleware::class]);
+    $r->post('/teletext/import',            [\App\Controllers\Web\TeletextController::class, 'import'],  [CsrfMiddleware::class]);
+    $r->post('/teletext/{id}/delete',       [\App\Controllers\Web\TeletextController::class, 'delete'],  [CsrfMiddleware::class]);
+
+    // ── مهاجرت از سیستم قدیمی — فقط مدیر ارشد (گیت داخل کنترلر) ──
+    $r->get('/legacy',                      [\App\Controllers\Web\LegacyImportController::class, 'index']);
+    $r->post('/legacy/preview',             [\App\Controllers\Web\LegacyImportController::class, 'preview'], [CsrfMiddleware::class]);
+    $r->post('/legacy/import',              [\App\Controllers\Web\LegacyImportController::class, 'import'],  [CsrfMiddleware::class]);
     // ── Devices — مدیریت تلویزیون‌ها ───────────────────────────
     $r->get('/devices',       [\App\Controllers\Web\DeviceWebController::class, 'index']);
     $r->get('/devices/feed',  [\App\Controllers\Web\DeviceWebController::class, 'feed']);
