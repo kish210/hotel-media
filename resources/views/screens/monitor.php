@@ -1,338 +1,194 @@
-<?php include VIEWS_PATH . '/partials/layout.php'; ?>
+<?php
+/**
+ * مانیتورینگ صفحه‌ها.
+ *
+ * بازطراحی v1.6.0: KPI مشترک، کارت با پیش‌نمایش، جدول رسمی، اعلان
+ * اضطراری با مودال و دیالوگ تأیید سفارشی. بروزرسانی خودکار هر ۱۵ ثانیه.
+ *
+ * @var array $screens
+ * @var array $stats
+ */
+$title = $title ?? 'مانیتورینگ صفحه‌ها';
+include VIEWS_PATH . '/partials/layout.php';
 
-<!-- ─── Header ─── -->
-<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+$num = static fn($n) => function_exists('persianNumber') ? persianNumber((int)$n) : (string)(int)$n;
+$statusOf = static function (array $s): array {
+    $live   = (bool)($s['is_online'] ?? false) && (int)($s['seconds_ago'] ?? 9999) < 120;
+    $active = ($s['status'] ?? '') === 'active';
+    if ($live)          return ['آنلاین',  'is-on',   'live'];
+    if ($active)        return ['آفلاین',  'is-off',  'off'];
+    return ['غیرفعال', 'is-wait', 'idle'];
+};
+?>
+<div class="hm-page-h">
   <div>
-    <h1 style="font-size:20px;font-weight:800;color:#fff;">
-      <i class="fas fa-display" style="color:#1a7ac4;margin-left:10px;"></i>مانیتورینگ صفحات نمایش
-    </h1>
-    <p style="font-size:12px;color:#475569;margin-top:4px;">
-      آپدیت خودکار هر ۱۵ ثانیه
-      <span id="last-update" style="color:#64748b;"></span>
-    </p>
+    <h1>مانیتورینگ صفحه‌ها</h1>
+    <p>بروزرسانی خودکار هر ۱۵ ثانیه<span id="last-update"></span></p>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;">
-    <div style="display:flex;gap:4px;background:rgba(0,0,0,0.3);border-radius:8px;padding:3px;">
-      <button onclick="setView('grid')" id="view-grid"
-        style="padding:7px 14px;border-radius:6px;border:none;cursor:pointer;font-size:12px;font-weight:600;
-               font-family:'Vazirmatn',sans-serif;background:rgba(26,122,196,0.2);color:#1a7ac4;">
-        <i class="fas fa-grip text-xs ml-1"></i>گرید
-      </button>
-      <button onclick="setView('table')" id="view-table"
-        style="padding:7px 14px;border-radius:6px;border:none;cursor:pointer;font-size:12px;font-weight:600;
-               font-family:'Vazirmatn',sans-serif;background:transparent;color:#64748b;">
-        <i class="fas fa-table text-xs ml-1"></i>جدول
-      </button>
+  <div class="acts">
+    <div class="hm-bc-types" role="group" aria-label="نوع نمایش">
+      <button type="button" class="hm-bc-type is-on" data-view="grid"><i class="fas fa-grip"></i> گرید</button>
+      <button type="button" class="hm-bc-type" data-view="table"><i class="fas fa-table"></i> جدول</button>
     </div>
-    <?php /* اعلان سراسری: ‏API آن (`/api/v1/broadcast/all`) از قبل بود
-             و هیچ صفحه‌ای صدایش نمی‌زد. پخش فوری فقط per-screen در
-             صفحهٔ هر صفحه‌نمایش بود — یعنی برای هشدار کل هتل باید
-             تک‌تک صفحه‌ها را باز می‌کردید. دکمه اینجاست چون در یک
-             حادثه، اپراتور روی همین صفحهٔ مانیتورینگ است. */ ?>
     <?php if (\App\Core\Auth::can('emergency.send')): ?>
-    <?php /* دکمه‌ای که با ۴۰۳ برمی‌گردد نباید دیده شود. گیت واقعی سمت
-             سرور است (`Controller::authorize`)؛ این فقط برای اینکه
-             اپراتورِ بی‌دسترسی دنبال دکمه‌ای نرود که برایش کار نمی‌کند. */ ?>
-    <button onclick="openEmg()" class="btn-ghost text-sm flex items-center gap-1.5"
-            style="background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3);color:#fca5a5;">
-      <i class="fas fa-triangle-exclamation text-xs"></i> اعلان اضطراری همه‌ی صفحه‌ها
+    <?php /* دکمه‌ای که با ۴۰۳ برمی‌گردد نباید دیده شود. گیت واقعی سمت سرور است. */ ?>
+    <button type="button" class="btn btn-danger" data-modal-open="#emgModal">
+      <i class="fas fa-triangle-exclamation"></i> اعلان اضطراری
     </button>
     <?php endif; ?>
-    <a href="/admin/screens" class="btn-ghost text-sm flex items-center gap-1.5">
-      <i class="fas fa-tv text-xs"></i> مدیریت صفحات
-    </a>
+    <a href="/admin/screens" class="btn btn-secondary"><i class="fas fa-tv"></i> مدیریت صفحه‌ها</a>
   </div>
 </div>
 
-<!-- ─── اعلان اضطراری سراسری ───────────────────────────────────────── -->
-<div id="emgModal" class="modal-overlay hidden">
-  <div class="modal" style="max-width:520px;">
-    <div class="modal-head">
-      <h3 style="color:#fca5a5;">
-        <i class="fas fa-triangle-exclamation"></i> اعلان اضطراری — همه‌ی صفحه‌ها
-      </h3>
-      <button onclick="closeEmg()" class="btn-ghost text-xs px-2"><i class="fas fa-times"></i></button>
-    </div>
-    <div style="display:grid;gap:10px;">
-      <div>
-        <label class="form-label">متن اعلان *</label>
-        <textarea id="emg-text" class="form-input" rows="3"
-                  placeholder="لطفا از نزدیک‌ترین راه خروج ساختمان را ترک کنید."></textarea>
-      </div>
-      <div>
-        <label class="form-label">مدت نمایش</label>
-        <select id="emg-dur" class="form-input">
-          <?php /* صفر یعنی تا توقف دستی. برای اعلان تخلیه، ناپدیدشدن
-                   خودکار بعد از نیم دقیقه از نبودنش بدتر است. */ ?>
-          <option value="0">تا زمانی که خودم متوقف کنم</option>
-          <option value="60">۱ دقیقه</option>
-          <option value="300" selected>۵ دقیقه</option>
-          <option value="900">۱۵ دقیقه</option>
-        </select>
-      </div>
-      <div style="background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.2);
-                  border-radius:9px;padding:10px 12px;font-size:11px;color:#94a3b8;line-height:1.9;">
-        این اعلان روی <b style="color:#fca5a5;">همه‌ی صفحه‌ها و تلویزیون‌های اتاق</b>
-        تمام‌صفحه نمایش داده می‌شود و میهمان نمی‌تواند آن را ببندد.
-        هر صفحه در ضربان بعدی‌اش (حداکثر ۳۰ ثانیه) آن را می‌گیرد.
-      </div>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
-      <button onclick="closeEmg()" class="btn-ghost text-sm">انصراف</button>
-      <button onclick="stopEmg()" class="btn-ghost text-sm">توقف اعلان فعلی</button>
-      <button onclick="sendEmg()" id="emg-send" class="btn-primary text-sm"
-              style="background:#b91c1c;border-color:#b91c1c;">ارسال به همه</button>
-    </div>
+<div class="hm-kpis" id="stats-bar">
+  <div class="hm-kpi">
+    <div class="hm-kpi-label">کل صفحه‌ها</div>
+    <div class="hm-kpi-value" id="kpi-total"><?= e($num($stats['total'] ?? 0)) ?></div>
+  </div>
+  <div class="hm-kpi">
+    <div class="hm-kpi-label">آنلاین</div>
+    <div class="hm-kpi-value" id="kpi-online"><?= e($num($stats['online'] ?? 0)) ?></div>
+  </div>
+  <div class="hm-kpi">
+    <div class="hm-kpi-label">آفلاین</div>
+    <div class="hm-kpi-value" id="kpi-offline"><?= e($num($stats['offline'] ?? 0)) ?></div>
+  </div>
+  <div class="hm-kpi">
+    <div class="hm-kpi-label">در انتظار</div>
+    <div class="hm-kpi-value" id="kpi-pending"><?= e($num($stats['pending'] ?? 0)) ?></div>
   </div>
 </div>
 
-<!-- ─── Stats ─── -->
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;" id="stats-bar">
+<!-- ─── گرید ─────────────────────────────────────────────────────── -->
+<div id="grid-view">
+<?php if (empty($screens)): ?>
   <?php
-  $statCards = [
-    ['کل صفحات',   $stats['total'],   '#1a7ac4','fa-tv'],
-    ['آنلاین',      $stats['online'],  '#22c55e','fa-circle-check'],
-    ['آفلاین',      $stats['offline'], '#ef4444','fa-circle-xmark'],
-    ['در انتظار',   $stats['pending'], '#f59e0b','fa-hourglass-half'],
+  $empty = [
+    'icon'  => 'fa-display',
+    'title' => 'هیچ صفحه‌ای اضافه نشده',
+    'text'  => 'اول یک صفحهٔ نمایش بسازید تا اینجا وضعیت زنده‌اش را ببینید.',
+    'cta'   => ['href' => '/admin/screens/create', 'label' => 'افزودن صفحه'],
   ];
-  foreach ($statCards as [$label,$val,$clr,$icon]):
+  include VIEWS_PATH . '/partials/ui/empty.php';
   ?>
-  <div style="background:#16161f;border:1px solid rgba(255,255,255,0.07);border-radius:14px;
-              padding:16px;display:flex;align-items:center;gap:14px;border-top:3px solid <?=$clr?>;">
-    <div style="width:42px;height:42px;background:<?=$clr?>18;border-radius:12px;
-                display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-      <i class="fas <?=$icon?>" style="color:<?=$clr?>;font-size:18px;"></i>
+<?php else: ?>
+<div class="hm-mon-grid" id="screens-grid">
+  <?php foreach ($screens as $s):
+    [$label, $tone, $state] = $statusOf($s);
+    $cpu = $s['cpu_usage'] !== null ? (int)round((float)$s['cpu_usage']) : null;
+    $mem = $s['memory_usage'] !== null ? (int)round((float)$s['memory_usage']) : null;
+  ?>
+  <article class="hm-mon" data-id="<?= (int)$s['id'] ?>" data-state="<?= $state ?>">
+    <a class="hm-mon-preview" href="/player/<?= e($s['code']) ?>" target="_blank" rel="noopener" aria-label="باز کردن پلیر <?= e($s['name']) ?>">
+      <span class="hm-mon-badge <?= $tone ?>"><span class="dot"></span><?= e($label) ?></span>
+
+      <span class="hm-mon-screen">
+        <?php if ($state === 'live' && !empty($s['current_item'])): ?>
+          <i class="fas fa-play-circle"></i>
+          <span data-preview-item><?= e($s['current_item']) ?></span>
+        <?php elseif ($state === 'live'): ?>
+          <i class="fas fa-tv"></i>
+          <span>متصل · بدون محتوا</span>
+        <?php elseif ($state === 'off'): ?>
+          <i class="fas fa-moon"></i>
+          <span>آفلاین</span>
+        <?php else: ?>
+          <i class="fas fa-hourglass-half"></i>
+          <span>در انتظار فعال‌سازی</span>
+        <?php endif; ?>
+      </span>
+
+      <?php if ($cpu !== null || $mem !== null): ?>
+      <span class="hm-mon-bars">
+        <?php if ($cpu !== null): ?>
+        <span class="hm-meter" title="CPU <?= e($num($cpu)) ?>%">
+          <span class="hm-meter-fill <?= $cpu > 80 ? 'bad' : ($cpu > 60 ? 'warn' : 'ok') ?>" style="width:<?= $cpu ?>%"></span>
+        </span>
+        <?php endif; ?>
+        <?php if ($mem !== null): ?>
+        <span class="hm-meter" title="RAM <?= e($num($mem)) ?>%">
+          <span class="hm-meter-fill <?= $mem > 85 ? 'bad' : ($mem > 70 ? 'warn' : 'info') ?>" style="width:<?= $mem ?>%"></span>
+        </span>
+        <?php endif; ?>
+      </span>
+      <?php endif; ?>
+    </a>
+
+    <div class="hm-mon-body">
+      <div class="hm-mon-title">
+        <h3 class="s-truncate"><?= e($s['name']) ?></h3>
+        <div class="hm-row-actions">
+          <a class="btn btn-ghost btn-sm" href="/admin/screens/<?= (int)$s['id'] ?>" aria-label="مدیریت"><i class="fas fa-gear"></i></a>
+          <a class="btn btn-ghost btn-sm" href="/player/<?= e($s['code']) ?>" target="_blank" rel="noopener" aria-label="پلیر"><i class="fas fa-play"></i></a>
+        </div>
+      </div>
+      <div class="hm-mon-meta">
+        <span><i class="fas fa-list"></i> <?= e($s['playlist_name'] ?? '—') ?></span>
+        <span><i class="fas fa-clock"></i> <?= $s['last_seen_at'] ? e(timeAgo($s['last_seen_at'])) : '—' ?></span>
+        <?php if (!empty($s['location_name'])): ?>
+        <span class="hm-mon-wide"><i class="fas fa-location-dot"></i> <?= e($s['location_name']) ?></span>
+        <?php endif; ?>
+        <?php if ($cpu !== null): ?><span>CPU <?= e($num($cpu)) ?>%</span><?php endif; ?>
+        <?php if ($mem !== null): ?><span>RAM <?= e($num($mem)) ?>%</span><?php endif; ?>
+      </div>
     </div>
-    <div>
-      <div style="font-size:28px;font-weight:900;color:#fff;line-height:1;"><?=$val?></div>
-      <div style="font-size:12px;color:#64748b;margin-top:2px;"><?=$label?></div>
-    </div>
-  </div>
+  </article>
   <?php endforeach; ?>
 </div>
-
-<!-- ─── Grid View ─── -->
-<div id="grid-view">
-  <div id="screens-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;">
-    <?php foreach ($screens as $s):
-      $online   = (bool)($s['is_online'] ?? false);
-      $active   = $s['status'] === 'active';
-      $secsAgo  = (int)($s['seconds_ago'] ?? 9999);
-      $isLive   = $online && $secsAgo < 120;
-
-      // رنگ وضعیت
-      $statusClr = $isLive ? '#22c55e' : ($active ? '#f59e0b' : '#64748b');
-      $statusLbl = $isLive ? 'آنلاین' : ($active ? 'آفلاین' : 'غیرفعال');
-
-      // CPU/Memory
-      $cpu = $s['cpu_usage'] ? round((float)$s['cpu_usage']) : null;
-      $mem = $s['memory_usage'] ? round((float)$s['memory_usage']) : null;
-    ?>
-    <div class="screen-card" data-id="<?=$s['id']?>" data-online="<?=$isLive?1:0?>"
-      style="background:#16161f;border:1px solid rgba(<?=$isLive?'34,197,94':'255,255,255'?>,<?=$isLive?'.25':'.07'?>);
-             border-radius:16px;overflow:hidden;transition:all 0.3s;">
-
-      <!-- Preview area - شبیه‌ساز صفحه -->
-      <div style="height:170px;background:#0a0a0f;position:relative;overflow:hidden;cursor:pointer;"
-           onclick="window.open('/player/<?=e($s['code'])?>', '_blank')">
-
-        <!-- آنلاین indicator -->
-        <div style="position:absolute;top:10px;right:10px;z-index:5;
-                    background:<?=$statusClr?>22;border:1px solid <?=$statusClr?>55;
-                    border-radius:20px;padding:3px 10px;font-size:10px;font-weight:700;color:<?=$statusClr?>;
-                    display:flex;align-items:center;gap:5px;">
-          <span style="width:6px;height:6px;border-radius:50%;background:<?=$statusClr?>;
-                       <?=$isLive?'animation:pulse-dot 1.5s infinite;':''?>"></span>
-          <?=$statusLbl?>
-        </div>
-
-        <!-- صفحه TV preview -->
-        <div style="position:absolute;inset:20px;background:#111;border-radius:6px;
-                    border:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;
-                    align-items:center;justify-content:center;overflow:hidden;">
-          <?php if ($isLive && $s['current_item']): ?>
-            <!-- در حال پخش -->
-            <div style="position:absolute;inset:0;background:linear-gradient(135deg,#0d0d1e,#111827);
-                        display:flex;flex-direction:column;align-items:center;justify-content:center;">
-              <i class="fas fa-play-circle" style="font-size:32px;color:#1a7ac4;margin-bottom:8px;"></i>
-              <div style="font-size:11px;color:#94a3b8;text-align:center;padding:0 12px;max-width:200px;
-                           overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                <?= e($s['current_item']) ?>
-              </div>
-            </div>
-          <?php elseif ($isLive): ?>
-            <div style="text-align:center;">
-              <i class="fas fa-tv" style="font-size:28px;color:#22c55e;display:block;margin-bottom:8px;"></i>
-              <div style="font-size:11px;color:#475569;">متصل · بدون محتوا</div>
-            </div>
-          <?php elseif ($active): ?>
-            <div style="text-align:center;">
-              <i class="fas fa-moon" style="font-size:28px;color:#475569;display:block;margin-bottom:8px;"></i>
-              <div style="font-size:11px;color:#2d2d40;">آفلاین</div>
-            </div>
-          <?php else: ?>
-            <div style="text-align:center;">
-              <i class="fas fa-hourglass-half" style="font-size:28px;color:#f59e0b;display:block;margin-bottom:8px;"></i>
-              <div style="font-size:11px;color:#64748b;">در انتظار فعال‌سازی</div>
-            </div>
-          <?php endif; ?>
-        </div>
-
-        <!-- CPU/Memory bar -->
-        <?php if ($cpu !== null || $mem !== null): ?>
-        <div style="position:absolute;bottom:24px;left:24px;right:24px;">
-          <?php if ($cpu !== null): ?>
-          <div style="height:3px;background:rgba(255,255,255,0.1);border-radius:2px;margin-bottom:3px;overflow:hidden;">
-            <div style="height:100%;width:<?=$cpu?>%;border-radius:2px;
-                        background:<?=$cpu>80?'#ef4444':($cpu>60?'#f59e0b':'#22c55e')?>;"></div>
-          </div>
-          <?php endif; ?>
-          <?php if ($mem !== null): ?>
-          <div style="height:3px;background:rgba(255,255,255,0.1);border-radius:2px;overflow:hidden;">
-            <div style="height:100%;width:<?=$mem?>%;border-radius:2px;
-                        background:<?=$mem>85?'#ef4444':($mem>70?'#f59e0b':'#3b82f6')?>;"></div>
-          </div>
-          <?php endif; ?>
-        </div>
-        <?php endif; ?>
-      </div>
-
-      <!-- اطلاعات -->
-      <div style="padding:14px 16px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <h3 style="font-size:14px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px;">
-            <?= e($s['name']) ?>
-          </h3>
-          <div style="display:flex;gap:4px;">
-            <a href="/admin/screens/<?=$s['id']?>" style="width:28px;height:28px;background:rgba(255,255,255,0.05);
-               border-radius:8px;display:flex;align-items:center;justify-content:center;text-decoration:none;" title="مدیریت">
-              <i class="fas fa-gear" style="font-size:11px;color:#64748b;"></i>
-            </a>
-            <a href="/player/<?=e($s['code'])?>" target="_blank"
-               style="width:28px;height:28px;background:rgba(34,197,94,0.08);border-radius:8px;
-                      display:flex;align-items:center;justify-content:center;text-decoration:none;" title="پلیر">
-              <i class="fas fa-play" style="font-size:10px;color:#22c55e;"></i>
-            </a>
-          </div>
-        </div>
-
-        <!-- اطلاعات ردیف -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;">
-          <div style="color:#64748b;">
-            <i class="fas fa-list text-xs ml-1"></i>
-            <?= e($s['playlist_name'] ?? '—') ?>
-          </div>
-          <div style="color:#64748b;text-align:left;">
-            <i class="fas fa-clock text-xs ml-1"></i>
-            <?= $secsAgo < 9999 ? timeAgo($s['last_seen_at'] ?? date('Y-m-d H:i:s')) : '—' ?>
-          </div>
-          <?php if ($s['location_name']): ?>
-          <div style="color:#64748b;grid-column:1/-1;">
-            <i class="fas fa-location-dot text-xs ml-1"></i><?= e($s['location_name']) ?>
-          </div>
-          <?php endif; ?>
-          <?php if ($cpu !== null): ?>
-          <div style="color:<?=$cpu>80?'#ef4444':($cpu>60?'#f59e0b':'#64748b')?>;">
-            CPU: <?=$cpu?>%
-          </div>
-          <?php endif; ?>
-          <?php if ($mem !== null): ?>
-          <div style="color:<?=$mem>85?'#ef4444':($mem>70?'#f59e0b':'#64748b')?>;">
-            RAM: <?=$mem?>%
-          </div>
-          <?php endif; ?>
-        </div>
-      </div>
-    </div>
-    <?php endforeach; ?>
-
-    <?php if (empty($screens)): ?>
-    <div style="grid-column:1/-1;text-align:center;padding:60px;color:#475569;">
-      <i class="fas fa-display" style="font-size:48px;display:block;margin-bottom:16px;opacity:0.2;"></i>
-      <p>هیچ صفحه‌ای اضافه نشده</p>
-      <a href="/admin/screens/create" class="btn-primary text-sm mt-4 inline-flex items-center gap-2">
-        <i class="fas fa-plus text-xs"></i> افزودن صفحه
-      </a>
-    </div>
-    <?php endif; ?>
-  </div>
+<?php endif; ?>
 </div>
 
-<!-- ─── Table View ─── -->
-<div id="table-view" style="display:none;">
-  <div class="card overflow-hidden">
-    <table class="w-full text-sm">
+<!-- ─── جدول ─────────────────────────────────────────────────────── -->
+<div id="table-view" hidden>
+  <div class="hm-panel hm-panel--flush">
+    <table class="hm-table">
       <thead>
-        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);font-size:11px;color:#475569;text-transform:uppercase;">
-          <th style="text-align:right;padding:12px 16px;">صفحه</th>
-          <th style="text-align:right;padding:12px;">وضعیت</th>
-          <th style="text-align:right;padding:12px;">در حال پخش</th>
-          <th style="text-align:right;padding:12px;">پلی‌لیست</th>
-          <th style="text-align:right;padding:12px;">آخرین ارتباط</th>
-          <th style="text-align:right;padding:12px;">CPU</th>
-          <th style="text-align:right;padding:12px;">RAM</th>
-          <th style="padding:12px;"></th>
+        <tr>
+          <th>صفحه</th>
+          <th>وضعیت</th>
+          <th>در حال پخش</th>
+          <th>پلی‌لیست</th>
+          <th>آخرین ارتباط</th>
+          <th>CPU</th>
+          <th>RAM</th>
+          <th><span class="s-sr-only">کنش‌ها</span></th>
         </tr>
       </thead>
       <tbody>
         <?php foreach ($screens as $s):
-          $online  = (bool)$s['is_online'];
-          $secsAgo = (int)($s['seconds_ago'] ?? 9999);
-          $isLive  = $online && $secsAgo < 120;
-          $cpu = $s['cpu_usage'] ? round((float)$s['cpu_usage']) : null;
-          $mem = $s['memory_usage'] ? round((float)$s['memory_usage']) : null;
+          [$label, $tone, $state] = $statusOf($s);
+          $cpu = $s['cpu_usage'] !== null ? (int)round((float)$s['cpu_usage']) : null;
+          $mem = $s['memory_usage'] !== null ? (int)round((float)$s['memory_usage']) : null;
         ?>
-        <tr style="border-bottom:1px solid rgba(255,255,255,0.04);transition:background 0.15s;"
-            onmouseenter="this.style.background='rgba(255,255,255,0.02)'"
-            onmouseleave="this.style.background=''">
-          <td style="padding:12px 16px;">
-            <div style="font-weight:600;color:#fff;"><?= e($s['name']) ?></div>
-            <div style="font-family:monospace;font-size:10px;color:#475569;"><?= e($s['code']) ?></div>
+        <tr data-id="<?= (int)$s['id'] ?>" data-state="<?= $state ?>">
+          <td>
+            <b class="hm-strong"><?= e($s['name']) ?></b>
+            <div class="hm-sub" dir="ltr"><?= e($s['code']) ?></div>
           </td>
-          <td style="padding:12px;">
-            <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;
-                         background:<?=$isLive?'rgba(34,197,94,.1)':($s['status']==='active'?'rgba(239,68,68,.1)':'rgba(100,116,139,.1)')?>;
-                         color:<?=$isLive?'#4ade80':($s['status']==='active'?'#f87171':'#64748b')?>;
-                         border:1px solid <?=$isLive?'rgba(34,197,94,.3)':($s['status']==='active'?'rgba(239,68,68,.3)':'rgba(100,116,139,.3)')?>;">
-              <span style="width:5px;height:5px;border-radius:50%;background:currentColor;"></span>
-              <?= $isLive ? 'آنلاین' : ($s['status']==='active' ? 'آفلاین' : 'غیرفعال') ?>
-            </span>
-          </td>
-          <td style="padding:12px;color:#94a3b8;font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-            <?= e($s['current_item'] ?? '—') ?>
-          </td>
-          <td style="padding:12px;color:#64748b;font-size:12px;"><?= e($s['playlist_name'] ?? '—') ?></td>
-          <td style="padding:12px;color:#64748b;font-size:11px;font-family:monospace;">
-            <?= $s['last_seen_at'] ? timeAgo($s['last_seen_at']) : '—' ?>
-          </td>
-          <td style="padding:12px;">
+          <td><span class="hm-badge <?= $tone ?>"><?= e($label) ?></span></td>
+          <td data-preview-item><?= e($s['current_item'] ?? '—') ?></td>
+          <td><?= e($s['playlist_name'] ?? '—') ?></td>
+          <td><?= $s['last_seen_at'] ? e(timeAgo($s['last_seen_at'])) : '—' ?></td>
+          <td>
             <?php if ($cpu !== null): ?>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <div style="width:40px;height:4px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;">
-                <div style="height:100%;width:<?=$cpu?>%;background:<?=$cpu>80?'#ef4444':($cpu>60?'#f59e0b':'#22c55e')?>;border-radius:2px;"></div>
-              </div>
-              <span style="font-size:11px;color:#64748b;"><?=$cpu?>%</span>
+            <div class="hm-meter-inline">
+              <span class="hm-meter"><span class="hm-meter-fill <?= $cpu > 80 ? 'bad' : ($cpu > 60 ? 'warn' : 'ok') ?>" style="width:<?= $cpu ?>%"></span></span>
+              <span class="hm-num"><?= e($num($cpu)) ?>%</span>
             </div>
-            <?php else: ?><span style="color:#2d2d40;">—</span><?php endif; ?>
+            <?php else: ?><span class="hm-muted">—</span><?php endif; ?>
           </td>
-          <td style="padding:12px;">
+          <td>
             <?php if ($mem !== null): ?>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <div style="width:40px;height:4px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;">
-                <div style="height:100%;width:<?=$mem?>%;background:<?=$mem>85?'#ef4444':($mem>70?'#f59e0b':'#3b82f6')?>;border-radius:2px;"></div>
-              </div>
-              <span style="font-size:11px;color:#64748b;"><?=$mem?>%</span>
+            <div class="hm-meter-inline">
+              <span class="hm-meter"><span class="hm-meter-fill <?= $mem > 85 ? 'bad' : ($mem > 70 ? 'warn' : 'info') ?>" style="width:<?= $mem ?>%"></span></span>
+              <span class="hm-num"><?= $num($mem) ?>%</span>
             </div>
-            <?php else: ?><span style="color:#2d2d40;">—</span><?php endif; ?>
+            <?php else: ?><span class="hm-muted">—</span><?php endif; ?>
           </td>
-          <td style="padding:12px;">
-            <div style="display:flex;gap:4px;">
-              <a href="/admin/screens/<?=$s['id']?>" class="btn-ghost text-xs px-2 py-1.5" title="مدیریت">
-                <i class="fas fa-gear text-slate-400 text-xs"></i>
-              </a>
-              <a href="/player/<?=e($s['code'])?>" target="_blank" class="btn-ghost text-xs px-2 py-1.5" title="پلیر">
-                <i class="fas fa-play text-green-400 text-xs"></i>
-              </a>
+          <td>
+            <div class="hm-row-actions">
+              <a class="btn btn-ghost btn-sm" href="/admin/screens/<?= (int)$s['id'] ?>" aria-label="مدیریت"><i class="fas fa-gear"></i></a>
+              <a class="btn btn-ghost btn-sm" href="/player/<?= e($s['code']) ?>" target="_blank" rel="noopener" aria-label="پلیر"><i class="fas fa-play"></i></a>
             </div>
           </td>
         </tr>
@@ -342,115 +198,173 @@
   </div>
 </div>
 
-<style>
-@keyframes pulse-dot {
-  0%,100% { opacity:1; transform:scale(1); }
-  50%      { opacity:0.5; transform:scale(1.4); }
-}
-</style>
+<!-- ─── اعلان اضطراری سراسری ─────────────────────────────────────── -->
+<?php if (\App\Core\Auth::can('emergency.send')): ?>
+<div id="emgModal" class="modal-overlay hidden" data-modal="emgModal" role="dialog" aria-modal="true" aria-labelledby="emgTitle">
+  <div class="modal hm-modal">
+    <div class="modal-head">
+      <h3 id="emgTitle"><i class="fas fa-triangle-exclamation"></i> اعلان اضطراری — همهٔ صفحه‌ها</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="بستن">&times;</button>
+    </div>
+    <div class="hm-form">
+      <div class="field">
+        <label class="label" for="emg-text">متن اعلان <span class="req">*</span></label>
+        <textarea id="emg-text" class="textarea" rows="3" placeholder="لطفاً از نزدیک‌ترین راه خروج ساختمان را ترک کنید."></textarea>
+      </div>
+      <div class="field">
+        <label class="label" for="emg-dur">مدت نمایش</label>
+        <select id="emg-dur" class="select">
+          <?php /* صفر یعنی تا توقف دستی. برای اعلان تخلیه، ناپدیدشدن خودکار
+                   بعد از نیم دقیقه از نبودنش بدتر است. */ ?>
+          <option value="0">تا زمانی که خودم متوقف کنم</option>
+          <option value="60">۱ دقیقه</option>
+          <option value="300" selected>۵ دقیقه</option>
+          <option value="900">۱۵ دقیقه</option>
+        </select>
+      </div>
+      <div class="hm-alert bad">
+        <i class="fas fa-triangle-exclamation"></i>
+        <div class="t">
+          این اعلان روی <b>همهٔ صفحه‌ها و تلویزیون‌های اتاق</b> تمام‌صفحه نمایش داده می‌شود
+          و میهمان نمی‌تواند آن را ببندد. هر صفحه در ضربان بعدی‌اش (حداکثر ۳۰ ثانیه) آن را می‌گیرد.
+        </div>
+      </div>
+      <div class="hm-form-actions">
+        <button type="button" class="btn btn-ghost" data-modal-close>انصراف</button>
+        <button type="button" class="btn btn-ghost" id="emg-stop">توقف اعلان فعلی</button>
+        <button type="button" class="btn btn-danger" id="emg-send">ارسال به همه</button>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <script>
-// ─── View toggle ──────────────────────────────────────────────
-function setView(v) {
-  document.getElementById('grid-view').style.display  = v==='grid'  ? '' : 'none';
-  document.getElementById('table-view').style.display = v==='table' ? '' : 'none';
-  document.getElementById('view-grid').style.background  = v==='grid'  ? 'rgba(26,122,196,0.2)' : 'transparent';
-  document.getElementById('view-grid').style.color  = v==='grid'  ? '#1a7ac4' : '#64748b';
-  document.getElementById('view-table').style.background = v==='table' ? 'rgba(26,122,196,0.2)' : 'transparent';
-  document.getElementById('view-table').style.color = v==='table' ? '#1a7ac4' : '#64748b';
-}
+(function () {
+  'use strict';
 
-// ─── Auto refresh ─────────────────────────────────────────────
-async function refreshStatus() {
-  try {
-    const r = await fetch('/api/v1/screens/status');
-    const d = await r.json();
-    if (!d.success) return;
+  /* ── جابه‌جایی گرید/جدول ────────────────────────────────────────── */
+  var grid  = document.getElementById('grid-view');
+  var table = document.getElementById('table-view');
 
-    // بروزرسانی stats
-    const stats = {total:0, online:0, offline:0, pending:0};
-    d.data.forEach(s => {
-      stats.total++;
-      const secsAgo = s.seconds_ago ?? 9999;
-      if (s.is_online && secsAgo < 120) stats.online++;
-      else if (s.status === 'active') stats.offline++;
-      else if (s.status === 'pending') stats.pending++;
+  document.querySelectorAll('[data-view]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-view');
+      grid.hidden  = v !== 'grid';
+      table.hidden = v !== 'table';
+      document.querySelectorAll('[data-view]').forEach(function (x) {
+        x.classList.toggle('is-on', x === b);
+      });
     });
+  });
 
-    // بروزرسانی هر کارت
-    d.data.forEach(s => {
-      const card = document.querySelector(`.screen-card[data-id="${s.id}"]`);
-      if (!card) return;
+  /* ── بروزرسانی زنده ────────────────────────────────────────────── */
+  var TONE = { live: ['آنلاین', 'is-on'], off: ['آفلاین', 'is-off'], idle: ['غیرفعال', 'is-wait'] };
 
-      const secsAgo = s.seconds_ago ?? 9999;
-      const isLive  = s.is_online && secsAgo < 120;
-
-      // border color
-      card.style.borderColor = isLive ? 'rgba(34,197,94,.25)' : 'rgba(255,255,255,.07)';
-
-      // current item
-      const previewInner = card.querySelector('[data-preview-item]');
-      if (previewInner && s.current_item) {
-        previewInner.textContent = s.current_item;
+  function paint(el, state, item) {
+    if (!el) return;
+    el.setAttribute('data-state', state);
+    var badge = el.querySelector('.hm-badge, .hm-mon-badge');
+    if (badge) {
+      badge.className = (badge.classList.contains('hm-mon-badge') ? 'hm-mon-badge ' : 'hm-badge ') + TONE[state][1];
+      if (badge.classList.contains('hm-mon-badge')) {
+        badge.innerHTML = '<span class="dot"></span>' + TONE[state][0];
+      } else {
+        badge.textContent = TONE[state][0];
       }
+    }
+    var prev = el.querySelector('[data-preview-item]');
+    if (prev && item) prev.textContent = item;
+  }
+
+  function refreshStatus() {
+    fetch('/api/v1/screens/status', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.success || !Array.isArray(d.data)) return;
+
+        var st = { total: 0, online: 0, offline: 0, pending: 0 };
+        d.data.forEach(function (s) {
+          st.total++;
+          var live = s.is_online && (s.seconds_ago ?? 9999) < 120;
+          if (live) st.online++;
+          else if (s.status === 'active') st.offline++;
+          else if (s.status === 'pending') st.pending++;
+        });
+
+        var map = { 'kpi-total': st.total, 'kpi-online': st.online, 'kpi-offline': st.offline, 'kpi-pending': st.pending };
+        Object.keys(map).forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = HM.fa(map[id]);
+        });
+
+        d.data.forEach(function (s) {
+          var state = (s.is_online && (s.seconds_ago ?? 9999) < 120) ? 'live'
+                    : (s.status === 'active' ? 'off' : 'idle');
+          document.querySelectorAll('[data-id="' + s.id + '"]').forEach(function (el) {
+            paint(el, state, s.current_item);
+          });
+        });
+
+        var lu = document.getElementById('last-update');
+        if (lu) lu.textContent = ' · آخرین بروزرسانی: ' + new Date().toLocaleTimeString('fa-IR');
+      })
+      .catch(function () {});
+  }
+
+  setInterval(refreshStatus, 15000);
+  setTimeout(refreshStatus, 2000);
+
+  /* ── اعلان اضطراری ─────────────────────────────────────────────── */
+  var sendBtn = document.getElementById('emg-send');
+  if (!sendBtn) return;
+
+  sendBtn.addEventListener('click', function () {
+    var text = document.getElementById('emg-text').value.trim();
+    if (!text) { HM.toast('warning', 'متن اعلان الزامی است.'); document.getElementById('emg-text').focus(); return; }
+
+    /* تأیید صریح: این دکمه روی تلویزیون هر اتاق هتل تمام‌صفحه می‌رود و
+       میهمان نمی‌تواند ببنددش — زدن تصادفی‌اش گران است. */
+    HM.confirm({
+      title: 'ارسال اعلان اضطراری',
+      text: 'این اعلان روی همهٔ صفحه‌ها و تلویزیون اتاق‌ها نمایش داده می‌شود. ادامه می‌دهید؟',
+      ok: 'ارسال',
+      danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      sendBtn.disabled = true;
+      HM.fetch('/api/v1/broadcast/all', {
+        method: 'POST',
+        body: {
+          type: 'text',
+          content: text,
+          duration: parseInt(document.getElementById('emg-dur').value, 10)
+        }
+      }).then(function (r) {
+        sendBtn.disabled = false;
+        HM.toast('success', (r && r.message) || 'ارسال شد.');
+        HM.modal.close('#emgModal');
+      }).catch(function () { sendBtn.disabled = false; });
     });
+  });
 
-    // بروزرسانی زمان
-    const now = new Date();
-    document.getElementById('last-update').textContent = 
-      ' · آخرین بروزرسانی: ' + now.toLocaleTimeString('fa-IR');
-
-  } catch(e) {}
-}
-
-// هر ۱۵ ثانیه refresh
-setInterval(refreshStatus, 15000);
-
-// بروزرسانی اولیه بعد از ۲ ثانیه
-setTimeout(refreshStatus, 2000);
-
-// ─── اعلان اضطراری سراسری ───────────────────────────────────────────
-function emgHdr() {
-  return { 'Content-Type': 'application/json',
-           'X-CSRF-Token': document.querySelector('meta[name=csrf-token]')?.content || '' };
-}
-function openEmg()  { document.getElementById('emgModal').classList.remove('hidden'); }
-function closeEmg() { document.getElementById('emgModal').classList.add('hidden'); }
-
-function sendEmg() {
-  const text = document.getElementById('emg-text').value.trim();
-  if (!text) { alert('متن اعلان الزامی است'); return; }
-
-  /* تایید صریح: این دکمه روی تلویزیون هر اتاق هتل تمام‌صفحه می‌رود و
-     میهمان نمی‌تواند ببنددش — زدن تصادفی‌اش گران است. */
-  if (!confirm('این اعلان روی همه‌ی صفحه‌ها و تلویزیون اتاق‌ها نمایش داده می‌شود. ادامه؟')) return;
-
-  const btn = document.getElementById('emg-send');
-  btn.disabled = true;
-  fetch('/api/v1/broadcast/all', {
-    method: 'POST', headers: emgHdr(),
-    body: JSON.stringify({
-      type: 'text',
-      content: text,
-      duration: parseInt(document.getElementById('emg-dur').value, 10)
-    })
-  }).then(r => r.json()).then(r => {
-    btn.disabled = false;
-    alert(r.message || (r.success ? 'ارسال شد' : 'ارسال نشد'));
-    if (r.success) closeEmg();
-  }).catch(() => { btn.disabled = false; alert('ارتباط با سرور برقرار نشد'); });
-}
-
-function stopEmg() {
-  if (!confirm('اعلان اضطراری روی همه‌ی صفحه‌ها متوقف شود؟')) return;
-  fetch('/api/v1/broadcast/all', {
-    method: 'POST', headers: emgHdr(),
-    body: JSON.stringify({ clear: 1 })
-  }).then(r => r.json()).then(r => {
-    alert(r.message || 'توقف ارسال شد');
-    closeEmg();
-  }).catch(() => alert('ارتباط با سرور برقرار نشد'));
-}
+  document.getElementById('emg-stop').addEventListener('click', function () {
+    HM.confirm({
+      title: 'توقف اعلان',
+      text: 'اعلان اضطراری روی همهٔ صفحه‌ها متوقف شود؟',
+      ok: 'توقف',
+      danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      HM.fetch('/api/v1/broadcast/all', { method: 'POST', body: { clear: 1 } })
+        .then(function (r) {
+          HM.toast('success', (r && r.message) || 'توقف ارسال شد.');
+          HM.modal.close('#emgModal');
+        })
+        .catch(function () {});
+    });
+  });
+})();
 </script>
 
 <?php include VIEWS_PATH . '/partials/layout_footer.php'; ?>

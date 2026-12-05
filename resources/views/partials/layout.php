@@ -50,6 +50,7 @@ $__migrated = [
     '/admin/dashboard',
     '/admin/screens',
     '/admin/screens/create',
+    '/admin/screens/monitor',
     're:#^/admin/screens/\d+$#',
     '/admin/playlists',
     '/admin/schedules',

@@ -22,6 +22,12 @@ $logoPos = $s['logo_position'] ?? 'bottom-right';
 $clk     = !array_key_exists('show_clock', $s) || !empty($s['show_clock']);
 $posMap  = ['bottom-right'=>'bottom:14px;right:14px','bottom-left'=>'bottom:14px;left:14px',
             'top-right'=>'top:14px;right:14px','top-left'=>'top:14px;left:14px'];
+/* صفحهٔ آماده: وقتی هیچ برنامهٔ فعالی برای این صفحه نیست (مثلاً بیرون از
+   بازهٔ ساعت‌های پخش تبلیغات)، به‌جای رهاکردنِ آخرین فریم — که روی تلویزیون
+   «خاموش/سیاه» دیده می‌شود — یک صفحهٔ روشن نشان داده می‌شود. متنش از
+   تنظیمات صفحه (idle_title / idle_sub) قابل تغییر است. */
+$idleTitle = trim((string)($s['idle_title'] ?? '')) ?: 'به هتل خوش آمدید';
+$idleSub   = trim((string)($s['idle_sub'] ?? ''));
 ?><!DOCTYPE html>
 <html>
 <head>
@@ -485,6 +491,45 @@ function fixUrl(u) {
 }
 
 // ─── Playlist ─────────────────────────────────────────────────
+/* ── صفحهٔ آماده (بیرون از بازهٔ پخش) ──────────────────────────
+   تا امروز وقتی برنامهٔ فعالی نبود، پلیر فقط هر ۳۰ ثانیه دوباره
+   می‌پرسید و همان آخرین فریم روی صفحه می‌ماند؛ نتیجه «تلویزیون
+   خاموش/سیاه» بود. حالا یک صفحهٔ برندشده می‌ماند تا تابلو روشن به
+   نظر برسد، و ضربان بازه را دوباره بررسی می‌کند. */
+var IDLE_TITLE = <?= json_encode($idleTitle, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+var IDLE_SUB   = <?= json_encode($idleSub,   JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+var __idle = false;
+function showIdle() {
+  if (__idle) return;
+  __idle = true;
+  clearTimeout(tm);
+  stopProg();
+  var c = document.getElementById('c');
+  if (!c) return;
+  var old = c.getElementsByClassName ? c.getElementsByClassName('slide') : [];
+  for (var i = old.length - 1; i >= 0; i--) {
+    var vs = old[i].getElementsByTagName ? old[i].getElementsByTagName('video') : [];
+    for (var k = 0; k < vs.length; k++) {
+      try { vs[k].pause(); } catch (e1) {}
+      try { vs[k].removeAttribute('src'); vs[k].load(); } catch (e2) {}
+    }
+    if (old[i].parentNode) old[i].parentNode.removeChild(old[i]);
+  }
+  curSlide = null;
+  pl = []; ci = 0;
+  document.documentElement.className = '';
+  var d = makeSlide();
+  d.style.background = '#0b1a24';
+  d.innerHTML = '<div style="position:absolute;top:50%;left:0;width:100%;margin-top:-80px;'
+    + 'text-align:center;font-family:Tahoma,Arial,sans-serif;color:#e8f1f8;">'
+    + '<div style="font-size:56px;font-weight:700;line-height:1.5;">' + IDLE_TITLE + '</div>'
+    + (IDLE_SUB ? '<div style="font-size:24px;opacity:.75;margin-top:16px;">' + IDLE_SUB + '</div>' : '')
+    + '</div>';
+  c.appendChild(d);
+  setTimeout(function(){ d.style.opacity = '1'; }, 20);
+  curSlide = d;
+}
+
 function loadPlaylist() {
   var x = new XMLHttpRequest();
   x.open('GET', SERVER + '/api/v1/screens/' + CODE + '/playlist', true);
@@ -493,13 +538,14 @@ function loadPlaylist() {
     try {
       var d = JSON.parse(x.responseText);
       if (d.success && d.data && d.data.items && d.data.items.length) {
+        __idle = false;
         /* overlayهای پنجره‌دار استودیو — هر بار با پلی‌لیست تازه از نو
            بار می‌شوند تا پنجره‌ی حذف‌شده روی تابلو نماند. */
         if (window.TVOV) TVOV.load(d.data.overlays);
         pl = d.data.items; ci = 0;
         applyBrand(d.data.brand);
         play(0);
-      } else { setTimeout(loadPlaylist, 30000); }
+      } else { showIdle(); setTimeout(loadPlaylist, 30000); }
     } catch(e) { setTimeout(loadPlaylist, 15000); }
   };
   x.ontimeout = x.onerror = function() { setTimeout(loadPlaylist, 15000); };
@@ -998,10 +1044,21 @@ function heartbeat() {
          فرمان refresh نمی‌داد یا تلویزیون ریبوت نمی‌شد هیچ اتفاقی
          نمی‌افتاد. rev هم لازم است تا ویرایشِ آیتم‌های همان پلی‌لیست
          دیده شود، نه فقط عوض‌شدن خودش. */
-      if (d.data && d.data.playlist_id != null) {
-        var sig = String(d.data.playlist_id) + ':' + String(d.data.playlist_rev || '');
-        if (__plSig === null)   { __plSig = sig; }
-        else if (sig !== __plSig) { __plSig = sig; loadPlaylist(); }
+      if (d.data && typeof d.data.playlist_id !== 'undefined') {
+        if (d.data.playlist_id == null) {
+          /* بیرون از بازهٔ پخش: صفحهٔ آماده، نه سیاهیِ گیرکرده */
+          __plSig = null;
+          showIdle();
+        } else {
+          var sig = String(d.data.playlist_id) + ':' + String(d.data.playlist_rev || '');
+          if (__plSig !== sig) {
+            /* had=۱ یعنی تغییر پلی‌لیست وسط کار؛ had=۰ و idle یعنی
+               بازهٔ پخش تازه باز شده و باید از سر گرفته شود. */
+            var had = (__plSig !== null);
+            __plSig = sig;
+            if (had || __idle) loadPlaylist();
+          }
+        }
       }
       for (var i=0; i<cmds.length; i++) {
         /* سرور کلید cmd می‌فرستد (ScreenController)، ولی صف قدیمی
