@@ -129,7 +129,7 @@ do_status() {
   head2 "نسخه"
   printf "  برنامه: %s\n" "$(cat "$APP_DIR/VERSION" 2>/dev/null || echo '؟')"
   printf "  رابط:   %s\n" "$(cat "$APP_DIR/public/assets/vendor/sama-design-system/VERSION" 2>/dev/null || echo '؟')"
-  printf "  کامیت:  %s\n" "$(git -C "$APP_DIR" log --oneline -1 2>/dev/null || echo '—')"
+  printf "  کامیت:  %s\n" "$(git -c safe.directory="$APP_DIR" -C "$APP_DIR" log --oneline -1 2>/dev/null || echo '—')"
 }
 
 do_doctor() {
@@ -208,7 +208,7 @@ case "${1:-help}" in
   version)
     printf "برنامه: %s\n" "$(cat "$APP_DIR/VERSION" 2>/dev/null || echo '؟')"
     printf "رابط:   %s\n" "$(cat "$APP_DIR/public/assets/vendor/sama-design-system/VERSION" 2>/dev/null || echo '؟')"
-    printf "کامیت:  %s\n" "$(git -C "$APP_DIR" log --oneline -1 2>/dev/null || echo '—')"
+    printf "کامیت:  %s\n" "$(git -c safe.directory="$APP_DIR" -C "$APP_DIR" log --oneline -1 2>/dev/null || echo '—')"
     ;;
   *)
     bad "دستور ناشناخته: $1"
