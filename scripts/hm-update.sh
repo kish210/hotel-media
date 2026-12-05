@@ -174,11 +174,18 @@ if [ "$DO_PULL" -eq 1 ]; then
         comm -23 "$TMPD/local" "$TMPD/upstream" > "$TMPD/only-local"
         N_ONLY="$(wc -l < "$TMPD/only-local")"
 
+        # چرا tar و نه `git rm --cached`: در نسخهٔ اول همین کار را با
+        # rm --cached می‌کردیم؛ یک مسیر ناموجود در فهرست باعث می‌شد کل
+        # فرمان شکست بخورد و بعد `checkout -f` فایل‌های فقط-سرور را پاک
+        # کند (روی سرور پالاس واقع شد و ماژول‌های محلی رفتند). حالا پیش
+        # از هر کاری نسخهٔ فیزیکی‌شان کنار گذاشته و بعد برگردانده می‌شود.
         if [ "$N_ONLY" -gt 0 ]; then
-          warn "$N_ONLY فایل فقط روی این سرور است — از گیت خارج می‌شود ولی پاک نمی‌شود"
+          warn "$N_ONLY فایل فقط روی این سرور است — پاک نمی‌شود"
           sed 's/^/    /' "$TMPD/only-local" | head -10
-          # نگه‌داشتن روی دیسک + خارج‌کردن از فهرست گیت
-          git_app rm --cached -q --pathspec-from-file="$TMPD/only-local" || true
+          if ! tar -czf "$TMPD/preserve.tar.gz" -C "$APP" --ignore-failed-read \
+                 -T "$TMPD/only-local" 2>/dev/null; then
+            warn "پشتیبان‌گیری از فایل‌های فقط-سرور ناقص بود — با احتیاط ادامه می‌دهیم"
+          fi
           mkdir -p "$APP/.git/info"
           cat "$TMPD/only-local" >> "$APP/.git/info/exclude"
         fi
@@ -191,6 +198,17 @@ if [ "$DO_PULL" -eq 1 ]; then
         else
           bad "جابه‌جایی به origin/$BRANCH ناموفق بود — کد دست‌نخورده ماند"
           rm -rf "$TMPD"; exit 1
+        fi
+
+        # برگرداندن فایل‌های فقط-سرور — حتی اگر checkout آن‌ها را برداشته باشد
+        if [ -s "$TMPD/preserve.tar.gz" ]; then
+          if tar -xzf "$TMPD/preserve.tar.gz" -C "$APP" 2>/dev/null; then
+            ok "فایل‌های فقط-سرور سر جایشان برگشتند"
+          else
+            bad "برگرداندن فایل‌های فقط-سرور ناموفق بود — نسخهٔ دستی: $TMPD/preserve.tar.gz"
+            cp -a "$TMPD/preserve.tar.gz" "$BK/preserve-$STAMP.tar.gz" 2>/dev/null || true
+            rm -rf "$TMPD"; exit 1
+          fi
         fi
         rm -rf "$TMPD"
         ok "این نصب به گیت وصل شد"
