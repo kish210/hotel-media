@@ -47,7 +47,7 @@ if (!function_exists('modOn')) {
    فاز ۹ فهرست و این بلوک را حذف می‌کند.
    (اسکریپت tools/ds-audit.sh تعدادش را می‌شمارد — رشدش یعنی پیشرفت.) */
 $__migrated = [
-    /* فاز ۳: '/admin/dashboard', */
+    '/admin/dashboard',
 ];
 $__isLegacy = true;
 foreach ($__migrated as $__migratedPrefix) {
@@ -70,7 +70,7 @@ include VIEWS_PATH . '/partials/head.php';
       <div class="brand-name">Hotel Media</div>
       <a class="brand-sub" href="https://kishwifi.com" target="_blank" rel="noopener">سماع رایانه کیش</a>
     </div>
-    <span class="brand-ver">v<?= e(config('app.version')) ?></span>
+    <span class="brand-ver" title="نسخهٔ برنامه · نسخهٔ رابط کاربری">v<?= e(config('app.version')) ?> · UI <?= e(dsVersion()) ?></span>
   </div>
 
   <?php include VIEWS_PATH . '/partials/nav.php'; ?>

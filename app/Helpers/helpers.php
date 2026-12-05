@@ -148,3 +148,32 @@ if (!function_exists('jalaliDate')) {
         return $withWeekday ? $days[(int)date('w', $ts)] . ' ' . $out : $out;
     }
 }
+
+if (!function_exists('dsVersion')) {
+    /**
+     * نسخهٔ دیزاین‌سیستم vendored (پوشهٔ رسمی سماع).
+     *
+     * چرا کنار نسخهٔ برنامه نشان داده می‌شود: ظاهر پنل به این نسخه گره
+     * خورده و هنگام پشتیبانی، «نسخهٔ برنامه» بدون «نسخهٔ رابط» نصف
+     * تصویر است. فایل VERSION را اسکریپت sync-design-system.sh می‌نویسد.
+     */
+    function dsVersion(): string {
+        static $v = null;
+        if ($v === null) {
+            $base = defined('PUBLIC_PATH') ? PUBLIC_PATH : dirname(__DIR__, 2) . '/public';
+            $f = $base . '/assets/vendor/sama-design-system/VERSION';
+            $v = is_file($f) ? trim((string)file_get_contents($f)) : '—';
+        }
+        return $v;
+    }
+}
+
+if (!function_exists('faNum')) {
+    /**
+     * ارقام لاتین را به فارسی تبدیل می‌کند و بقیهٔ متن را دست نمی‌زند.
+     * برای متن‌هایی مثل خروجی timeAgo() که عدد داخل جمله دارند.
+     */
+    function faNum(string|int|float $v): string {
+        return preg_replace_callback('/[0-9]/', static fn(array $m): string => '۰۱۲۳۴۵۶۷۸۹'[(int)$m[0]], (string)$v) ?? (string)$v;
+    }
+}

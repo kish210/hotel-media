@@ -12,7 +12,7 @@
     <a href="https://kishwifi.com" target="_blank" rel="noopener" class="hm-footer-gold">kishwifi.com</a>
   </div>
   <div class="hm-footer-group">
-    <span class="hm-num">Hotel Media v<?= e(config('app.version')) ?></span>
+    <span class="hm-num">Hotel Media v<?= e(config('app.version')) ?> · رابط v<?= e(dsVersion()) ?></span>
     <a href="https://github.com/kish210/hotel-media" target="_blank" rel="noopener">
       <i class="fab fa-github"></i> GitHub
     </a>
