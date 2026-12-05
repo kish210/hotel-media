@@ -49,6 +49,7 @@ if (!function_exists('modOn')) {
 $__migrated = [
     '/admin/dashboard',
     '/admin/screens',
+    '/admin/playlists',
 ];
 $__isLegacy = true;
 foreach ($__migrated as $__migratedPath) {

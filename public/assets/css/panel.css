@@ -536,7 +536,50 @@ body {
 .hm-tag.info { background: var(--blue-50); color: var(--blue-700); }
 .hm-tag.bad  { background: var(--danger-50); color: var(--danger-700); }
 
-/* ── ۶) جدول و برچسب ──────────────────────────────────────────────── */
+/* ── ۶) کارت پلی‌لیست ─────────────────────────────────────────────── */
+.hm-pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-4); }
+.hm-pl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.hm-pl:hover { border-color: var(--border-strong); box-shadow: var(--elev-1); }
+.hm-pl-head { display: flex; align-items: flex-start; gap: var(--space-3); }
+.hm-pl-thumbs {
+  width: 72px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+.hm-pl-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hm-pl-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--blue-50);
+  color: var(--blue-600);
+}
+.hm-pl-title { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.hm-pl-title h3 { margin: 0; font-size: var(--text-base); font-weight: var(--fw-semibold); color: var(--text-strong); }
+.hm-pl-sub { font-size: var(--text-xs); color: var(--text-muted); }
+.hm-pl-desc { margin: 0; font-size: var(--text-sm); color: var(--text-muted); line-height: 1.6; }
+.hm-pl-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.hm-pl-actions { display: flex; gap: 6px; margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.hm-pl-actions .btn:first-child { flex: 1; }
+
+/* ── ۷) جدول و برچسب ──────────────────────────────────────────────── */
 .hm-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .hm-table thead th {
   position: sticky;
