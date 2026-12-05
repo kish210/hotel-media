@@ -579,7 +579,64 @@ body {
 .hm-pl-actions { display: flex; gap: 6px; margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .hm-pl-actions .btn:first-child { flex: 1; }
 
-/* ── ۷) جدول و برچسب ──────────────────────────────────────────────── */
+/* ── ۷) هشدار ─────────────────────────────────────────────────────── */
+.hm-alert {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin-block-end: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-size: var(--text-sm);
+}
+.hm-alert.warn { border-color: var(--warning-500); background: var(--warning-50); color: var(--warning-700); }
+.hm-alert.bad  { border-color: var(--danger-500);  background: var(--danger-50);  color: var(--danger-700); }
+.hm-alert .t { flex: 1; min-width: 0; }
+.hm-alert strong { display: block; margin-bottom: 2px; }
+.hm-alert-list { margin-block-start: var(--space-2); }
+
+/* ── ۷ب) فرم، جدول کنش و مودال ────────────────────────────────────── */
+.hm-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.hm-form-inline { margin: 0; }
+.hm-form-actions {
+  display: flex;
+  gap: var(--space-3);
+  padding-block-start: var(--space-2);
+}
+.hm-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+@media (max-width: 520px) {
+  .hm-grid-2 { grid-template-columns: 1fr; }
+}
+.hm-modal {
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.hm-panel--flush { padding: 0; overflow: hidden; }
+.hm-row-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.hm-flex-1 { flex: 1; }
+.hm-strong { color: var(--text-strong); font-weight: var(--fw-semibold); }
+.hm-sub {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  margin-block-start: 2px;
+}
+.is-off-row { opacity: .55; }
+
+/* ── ۸) جدول و برچسب ──────────────────────────────────────────────── */
 .hm-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .hm-table thead th {
   position: sticky;
@@ -618,6 +675,41 @@ body {
     width: min(480px, calc(100vw - 32px));
     border-radius: var(--radius-sheet, 16px);
   }
+}
+
+/* ── ۷) مودال — روی نسخهٔ قدیمی می‌نشیند ──────────────────────────────
+   design-system.css عنوان مودال را `color:#fff` کرده بود؛ روی صفحه‌های
+   مهاجرت‌کرده که دیگر جزیرهٔ تیره ندارند، همان متن روی زمینهٔ روشن
+   ناپدید می‌شد. اینجا با توکن بازنویسی می‌شود. */
+.modal-overlay {
+  background: color-mix(in srgb, var(--text-strong) 45%, transparent);
+  backdrop-filter: blur(var(--glass-blur, 12px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px));
+}
+.modal {
+  background: var(--bg-surface);
+  color: var(--text-body);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--elev-3);
+  padding: var(--space-5);
+  animation: hm-sheet-in var(--dur-apple) var(--ease-apple);
+}
+.modal-head {
+  margin-bottom: var(--space-4);
+}
+.modal-head h3 {
+  color: var(--text-strong);
+  font-size: var(--text-md);
+  font-weight: var(--fw-bold);
+  margin: 0;
+}
+@keyframes hm-sheet-in {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal { animation: none; }
 }
 
 /* ── ۸) توست — چهار نوع، با کنش اختیاری ──────────────────────────── */
