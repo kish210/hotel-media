@@ -221,12 +221,19 @@ class SystemDoctor
 
     private function appInfo(): array
     {
+        /* این کلاس از CLI (آزمون/عیب‌یابی) هم صدا زده می‌شود، جایی که
+           `config()` و `env()` که public/index.php تعریف می‌کند وجود
+           ندارند. بدون این نگهبان، یک آزمون ساده با «تابع تعریف‌نشده»
+           می‌مرد و تشخیص را سخت‌تر می‌کرد. */
+        $cfg = static fn(string $k, mixed $d = null): mixed => function_exists('config') ? config($k, $d) : $d;
+        $env = static fn(string $k, mixed $d = null): mixed => function_exists('env') ? env($k, $d) : $d;
+
         return [
-            'version' => (string)config('app.version'),
+            'version' => (string)($cfg('app.version') ?? '—'),
             'ui'      => function_exists('dsVersion') ? dsVersion() : '—',
-            'env'     => (string)env('APP_ENV', 'production'),
-            'debug'   => (bool)env('APP_DEBUG', false),
-            'tz'      => (string)env('APP_TIMEZONE', 'Asia/Tehran'),
+            'env'     => (string)$env('APP_ENV', 'production'),
+            'debug'   => (bool)$env('APP_DEBUG', false),
+            'tz'      => (string)$env('APP_TIMEZONE', 'Asia/Tehran'),
         ];
     }
 

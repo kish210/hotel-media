@@ -94,6 +94,31 @@ match ($command) {
         $svc->run();
     })(),
 
+    /* فرمان دسته‌جمعی «بارگذاری مجدد» برای همهٔ تابلوها.
+       چرا: بعد از هر استقرار که خودِ صفحهٔ پلیر عوض می‌شود، تلویزیون
+       تا وقتی صفحه را از نو نگیرد همان کد قدیمی را اجرا می‌کند — و
+       روی Orsay هیچ راه دوری جز همین صف فرمان نیست. تا امروز باید
+       تک‌تک صفحه‌ها را از پنل باز می‌کردی.
+         php artisan screens:refresh          همهٔ صفحه‌ها
+         php artisan screens:refresh 42       فقط صفحهٔ ۴۲ */
+    'screens:refresh' => (function() use ($argv) {
+        $db   = \App\Core\Database::getInstance();
+        $only = null;
+        foreach (array_slice($argv, 2) as $a) if (ctype_digit($a)) $only = (int)$a;
+
+        $rows = $only
+            ? $db->rows('SELECT id, code, name FROM screens WHERE id = ?', [$only])
+            : $db->rows('SELECT id, code, name FROM screens ORDER BY id');
+
+        $screen = new \App\Models\Screen();
+        $n = 0;
+        foreach ($rows ?: [] as $r) {
+            $screen->sendCommand((int)$r['id'], 'reload');
+            $n++;
+        }
+        echo "فرمان بارگذاری برای {$n} صفحه صف شد.\n";
+    })(),
+
     /* بعد از پایان ffmpeg صدا زده می‌شود تا رکورد رسانه بسته شود.
        آرگومان‌ها: شناسه‌ی رسانه و کد خروج ffmpeg.
        عمدا یک دستور CLI است نه worker، چون تبدیل با nohup جدا می‌شود
@@ -797,6 +822,7 @@ match ($command) {
             'user:create'     => 'Create a new user [name email password role]',
             'key:generate'    => 'Generate APP_KEY for .env',
             'monitor:screens' => 'Check screen online status & send alerts',
+            'screens:refresh' => 'Queue a reload for every screen (or one id) after a player deploy',
             'transcoder:supervise' => 'Keep live transcoder channels running (cron, every minute)',
             'media:converted' => 'Close out a background video conversion [mediaId exitCode]',
             'media:reconvert' => 'Re-convert ready videos a hotel TV cannot play smoothly [id] [--dry-run]',
