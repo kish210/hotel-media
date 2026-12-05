@@ -467,6 +467,75 @@ body {
 }
 .hm-error .btn { margin-inline-start: auto; flex: none; }
 
+/* ── ۵) کارت دستگاه، برچسب و نوار ابزار ──────────────────────────── */
+.hm-toolbar { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-4); }
+.hm-toolbar .grow { flex: 1; min-width: 180px; }
+.hm-dev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4); }
+.hm-dev {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.hm-dev:hover { border-color: var(--border-strong); box-shadow: var(--elev-1); }
+.hm-dev-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  background: var(--bg-sunken);
+  color: var(--blue-600);
+  text-decoration: none;
+}
+.hm-dev-thumb > i { font-size: 24px; }
+.hm-dev.is-off .hm-dev-thumb { background: var(--gray-150); color: var(--gray-400); }
+.hm-dev-live {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(0,0,0,.45);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.hm-dev-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success-500); }
+.hm-dev.is-off .hm-dev-live::before { background: var(--danger-500); }
+.hm-dev-body { display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4) var(--space-4); flex: 1; }
+.hm-dev-body h4 { margin: 0; font-size: var(--text-base); color: var(--text-strong); }
+.hm-dev-meta { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
+.hm-dev-meta code { font-family: var(--font-num); }
+.hm-dev-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.hm-dev-foot { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: auto; font-size: var(--text-xs); color: var(--text-muted); }
+.hm-dev-actions { display: flex; gap: 6px; margin-top: var(--space-2); }
+.hm-dev-actions .btn { flex: 1; }
+
+.hm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: var(--fw-semibold);
+}
+.hm-badge.is-on   { background: var(--success-50); color: var(--success-700); }
+.hm-badge.is-off  { background: var(--danger-50);  color: var(--danger-700); }
+.hm-badge.is-wait { background: var(--warning-50); color: var(--warning-700); }
+.hm-badge.is-info { background: var(--blue-50);    color: var(--blue-700); }
+
+.hm-tag { padding: 2px 7px; border-radius: var(--radius-xs); background: var(--bg-sunken); color: var(--text-muted); font-size: 10px; }
+.hm-tag.warn { background: var(--warning-50); color: var(--warning-700); }
+.hm-tag.info { background: var(--blue-50); color: var(--blue-700); }
+.hm-tag.bad  { background: var(--danger-50); color: var(--danger-700); }
+
 /* ── ۶) جدول و برچسب ──────────────────────────────────────────────── */
 .hm-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .hm-table thead th {

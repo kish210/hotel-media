@@ -48,10 +48,16 @@ if (!function_exists('modOn')) {
    (اسکریپت tools/ds-audit.sh تعدادش را می‌شمارد — رشدش یعنی پیشرفت.) */
 $__migrated = [
     '/admin/dashboard',
+    '/admin/screens',
 ];
 $__isLegacy = true;
-foreach ($__migrated as $__migratedPrefix) {
-    if (str_starts_with($currentPath, $__migratedPrefix)) { $__isLegacy = false; break; }
+foreach ($__migrated as $__migratedPath) {
+    /* '*' یعنی کل زیردرخت؛ بدون آن فقط همان مسیر دقیق. صفحهٔ جزئیات
+       دستگاه هنوز بازطراحی نشده و نباید با فهرست قاطی شود. */
+    $__hit = str_ends_with($__migratedPath, '*')
+        ? str_starts_with($currentPath, rtrim($__migratedPath, '*'))
+        : $currentPath === $__migratedPath;
+    if ($__hit) { $__isLegacy = false; break; }
 }
 
 include VIEWS_PATH . '/partials/head.php';
