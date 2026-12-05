@@ -224,17 +224,48 @@ if [ "$DO_PULL" -eq 1 ]; then
         note "fetch failed"
         exit 1
       fi
+
+      # بسته‌های استقرار فایل‌هایی مثل VERSION و همین اسکریپت را روی دیسک
+      # می‌نویسند و همان‌ها تحت گیت‌اند. نتیجه: دقیقا وقتی نسخهٔ تازه نصب
+      # شده، pull با «local changes would be overwritten» می‌میرد.
+      # stash راه‌حل است نه `checkout --`: اگر اپراتور فایل دیگری را
+      # دست‌کاری کرده باشد، از بین نمی‌رود و در فهرست stash می‌ماند.
+      STASHED=""
+      if [ -n "$(git_app status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+        STASH_MSG="hotelmedia-update-$(date +%Y%m%d-%H%M%S)"
+        if git_app stash push -q -m "$STASH_MSG" >/dev/null 2>&1; then
+          STASHED="$STASH_MSG"
+          warn "تغییرات محلی موقتا در stash ذخیره شد ($STASH_MSG)"
+          note "stashed: $STASH_MSG"
+        else
+          bad "تغییرات محلی ذخیره نشد — به‌روزرسانی متوقف شد"; exit 1
+        fi
+      fi
+
       if git_app merge-base --is-ancestor HEAD "origin/$BRANCH" 2>/dev/null; then
         if git_app merge --ff-only "origin/$BRANCH"; then
           ok "کد به‌روز شد ($CUR_BRANCH → origin/$BRANCH)"
           note "pulled origin/$BRANCH"
         else
+          [ -n "$STASHED" ] && git_app stash pop >/dev/null 2>&1 || true
           bad "merge سریع ممکن نشد — کد دست‌نخورده ماند"; exit 1
         fi
       else
+        [ -n "$STASHED" ] && git_app stash pop >/dev/null 2>&1 || true
         warn "شاخهٔ محلی از origin/$BRANCH جلوتر یا جدا افتاده — pull انجام نشد"
         echo "  بررسی:  sudo -u $OWNER git -C $APP log --oneline HEAD..origin/$BRANCH"
         note "skip pull: diverged"
+      fi
+
+      if [ -n "$STASHED" ]; then
+        if git_app stash pop >/dev/null 2>&1; then
+          ok "تغییرات محلی برگشت"
+          note "stash popped"
+        else
+          warn "برگرداندن تغییرات محلی تعارض داشت — در stash ماند"
+          echo "  فهرست:  sudo -u $OWNER git -C $APP stash list"
+          note "stash pop conflicted"
+        fi
       fi
     fi
   fi
