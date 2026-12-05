@@ -252,6 +252,9 @@ $router->group(['prefix' => '/admin', 'middleware' => [AuthMiddleware::class, \A
     // Settings
     $r->get('/settings',   [\App\Controllers\Web\SettingsController::class, 'index']);
     $r->post('/settings',  [\App\Controllers\Web\SettingsController::class, 'update']);
+    /* پزشک سیستم: راه‌اندازی/بارگذاری مجدد سرویس‌ها. نام سرویس از
+       فهرست ثابت SystemDoctor می‌آید، نه از ورودی. */
+    $r->post('/settings/doctor', [\App\Controllers\Web\SettingsController::class, 'doctorAction'], [CsrfMiddleware::class]);
 
     /* به‌روزرسانی سیستم — فقط مدیر ارشد (بررسی نقش داخل کنترلر).
        زنجیره: گیت‌هاب (انتشار پایدار) → سرور هتل → ۳۰۰ تلویزیون */

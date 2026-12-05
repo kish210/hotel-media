@@ -11,6 +11,9 @@
 #    check                       → «ok» (پنل می‌فهمد sudo تنظیم شده)
 #    online <id>                 → apt با فهرست بسته‌ی ثابت همان id
 #    file   <id> <path>          → نصب فایل بارگذاری‌شده، فقط از پوشه‌ی incoming
+#    service status              → وضعیت nginx/php/db/ws
+#    service restart|reload <n>  → همان چهار سرویس، از فهرست ثابت
+#    diag                        → اعداد خام دیسک/حافظه/سرویس‌ها
 #
 #  هیچ آرگومانی مستقیم به apt یا shell نمی‌رسد؛ id از یک فهرست ثابت
 #  انتخاب می‌شود و مسیر فایل با realpath داخل incoming بررسی می‌شود.
@@ -93,9 +96,68 @@ apt_install() {
 
 cmd="${1:-}"; id="${2:-}"
 
+# ── نگاشت نام کوتاه به یونیت systemd ────────────────────────────────
+# پنل فقط این چهار نام را می‌فرستد؛ نام یونیت را اینجا انتخاب می‌کنیم،
+# نه از ورودی. نسخهٔ PHP هم از روی یونیت‌های نصب‌شده پیدا می‌شود، نه
+# از ورودی، چون سرورهای هتل ۸.۳ و ۸.۵ هر دو دیده شده‌اند.
+php_unit() {
+    local u
+    u=$(systemctl list-unit-files --type=service --no-legend 2>/dev/null \
+        | awk '{print $1}' | grep -E '^php[0-9]+\.[0-9]+-fpm\.service$' | sort -V | tail -1)
+    echo "${u:-php8.3-fpm.service}"
+}
+
+svc_unit() {
+    case "$1" in
+        nginx) echo "nginx" ;;
+        php)   php_unit ;;
+        db)    echo "mariadb" ;;
+        ws)    echo "hotel-media-ws" ;;
+        *)     echo "" ;;
+    esac
+}
+
+diag() {
+    # اعداد خام، خطی «کلید=مقدار». پنل خودش فارسی و واحد را می‌چیند.
+    local d
+    d=$(df -Pk "$APP_DIR" 2>/dev/null | awk 'NR==2 {print $2" "$4}')
+    echo "disk_total_kb=${d%% *}"
+    echo "disk_free_kb=${d##* }"
+    echo "mem_total_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null)"
+    echo "mem_avail_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null)"
+    echo "load1=$(awk '{print $1}' /proc/loadavg 2>/dev/null)"
+    echo "uptime_s=$(awk '{printf "%d", $1}' /proc/uptime 2>/dev/null)"
+    echo "php_fpm=$(systemctl is-active "$(php_unit)" 2>/dev/null)"
+    echo "nginx=$(systemctl is-active nginx 2>/dev/null)"
+    echo "mariadb=$(systemctl is-active mariadb 2>/dev/null)"
+    echo "ws=$(systemctl is-active hotel-media-ws 2>/dev/null)"
+}
+
 case "$cmd" in
     check)
         echo ok; exit 0 ;;
+
+    service)
+        # service status              → وضعیت هر چهار سرویس
+        # service restart|reload <name>
+        if [[ "$id" == "status" ]]; then
+            for n in nginx php db ws; do
+                u=$(svc_unit "$n")
+                [[ -n "$u" ]] || continue
+                echo "$n=$(systemctl is-active "$u" 2>/dev/null || echo unknown)"
+            done
+            exit 0
+        fi
+        action="$id"; name="${3:-}"
+        case "$action" in restart|reload) ;; *) die "کنش نامعتبر — status | restart | reload" ;; esac
+        unit=$(svc_unit "$name")
+        [[ -n "$unit" ]] || die "سرویس ناشناخته: $name"
+        run systemctl "$action" "$unit"
+        sleep 1
+        echo "state=$(systemctl is-active "$unit" 2>/dev/null || echo unknown)" ;;
+
+    diag)
+        diag; exit 0 ;;
 
     online)
         case "$id" in

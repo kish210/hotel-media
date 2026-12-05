@@ -86,6 +86,10 @@ class PermissionMiddleware
      * مجوز می‌خواهد.
      */
     private const WRITE_RULES = [
+        /* پزشک سیستم: راه‌اندازی مجدد سرویس، نوشتن است نه دیدن.
+           پیشوند بلندتر برنده است، پس روی POST همین مسیر اعمال می‌شود
+           و GET صفحهٔ تنظیمات همان `settings.view` می‌ماند. */
+        '/admin/settings/doctor' => 'settings.edit',
         '/api/v1/media'      => 'media.edit',
         '/admin/media'       => 'media.edit',
         '/api/v1/playlists'  => 'playlists.edit',

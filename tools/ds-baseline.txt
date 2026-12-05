@@ -1,6 +1,6 @@
-raw_hex=2134
-inline_style=2528
+raw_hex=2132
+inline_style=2527
 style_blocks=52
 native_confirm=54
 local_showtoast=7
-migrated_pages=7
+migrated_pages=8

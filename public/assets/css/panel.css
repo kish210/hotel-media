@@ -649,6 +649,7 @@ body {
 }
 .hm-alert.warn { border-color: var(--warning-500); background: var(--warning-50); color: var(--warning-700); }
 .hm-alert.bad  { border-color: var(--danger-500);  background: var(--danger-50);  color: var(--danger-700); }
+.hm-alert.ok   { border-color: var(--success-500); background: var(--success-50); color: var(--success-700); }
 .hm-alert .t { flex: 1; min-width: 0; }
 .hm-alert strong { display: block; margin-bottom: 2px; }
 .hm-alert-list { margin-block-start: var(--space-2); }
@@ -1005,6 +1006,12 @@ body {
 
 .hm-muted { color: var(--text-muted); font-weight: 400; }
 .hm-center { text-align: center; }
+
+/* فاصله‌های پرتکرار — به‌جای style درون‌خطی در نماها */
+.hm-mb-4 { margin-block-end: var(--space-4); }
+.hm-mt-3 { margin-block-start: var(--space-3); }
+.hm-mt-4 { margin-block-start: var(--space-4); }
+.hm-mt-5 { margin-block-start: var(--space-5); }
 
 .hm-inline-actions {
   display: flex;
@@ -1487,6 +1494,86 @@ output {
 }
 .hm-mon-meta span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .hm-mon-meta .hm-mon-wide { grid-column: 1 / -1; }
+
+/* ── ۱۲د) پزشک سیستم ──────────────────────────────────────────────── */
+.hm-svc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+.hm-svc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.hm-svc.is-bad { border-color: var(--danger-500); background: var(--danger-50); }
+.hm-svc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-bold);
+  color: var(--text-strong);
+}
+.hm-svc-head .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-muted);
+}
+.hm-svc-head .dot.ok   { background: var(--success-500); }
+.hm-svc-head .dot.bad  { background: var(--danger-500); }
+.hm-svc-head .dot.warn { background: var(--warning-500); }
+.hm-svc-state {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-family: var(--font-num);
+  direction: ltr;
+  text-align: end;
+  margin-inline-start: auto;
+}
+.hm-svc-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.hm-svc-actions form { margin: 0; flex: 1; }
+.hm-svc-actions .btn { width: 100%; justify-content: center; }
+
+.hm-res-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-4);
+}
+.hm-res { display: flex; flex-direction: column; gap: 6px; }
+.hm-res-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.hm-res-value {
+  font-size: var(--text-md);
+  font-weight: var(--fw-bold);
+  color: var(--text-strong);
+  font-family: var(--font-num);
+}
+
+.hm-doctor-hint {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  line-height: 1.9;
+}
 
 /* ── ۱۳) واکنش‌گرا ─────────────────────────────────────────────────── */
 @media (max-width: 1024px) {

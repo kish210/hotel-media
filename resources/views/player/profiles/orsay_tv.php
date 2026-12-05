@@ -19,7 +19,9 @@ $logoPos = $s['logo_position'] ?? 'bottom-right';
 /* پیش‌فرض روشن: کلید نبودن یعنی «تنظیم نشده»، نه «خاموش». روی
    صفحه‌های واقعی این هتل ستون settings خالی بود و با !empty هیچ
    تلویزیونی ساعت نداشت بدون اینکه کسی آن را خاموش کرده باشد. */
-$clk     = !array_key_exists('show_clock', $s) || !empty($s['show_clock']);
+/* ساعت به درخواستِ اپراتور از نمایش حذف شد: مقدار ثابت false است و
+   کلیدِ show_clock در تنظیماتِ صفحه هم دیگر آن را روشن نمی‌کند. */
+$clk     = false;
 $posMap  = ['bottom-right'=>'bottom:14px;right:14px','bottom-left'=>'bottom:14px;left:14px',
             'top-right'=>'top:14px;right:14px','top-left'=>'top:14px;left:14px'];
 /* صفحهٔ آماده: وقتی هیچ برنامهٔ فعالی برای این صفحه نیست (مثلاً بیرون از
@@ -89,27 +91,25 @@ html.on-video,html.on-video body,html.on-video #c{background:transparent;}
 #tick{position:absolute;top:0;height:40px;white-space:nowrap;font:600 19px/40px Arial,sans-serif;color:#fff;}
 #logo{position:absolute;z-index:60;<?= $posMap[$logoPos]??$posMap['bottom-right'] ?>;opacity:.85;<?= $logoUrl?'':'display:none;'?>}
 #logo img{width:120px;}
-<?php /* لوگوی پلی‌لیست همیشه بالا-راست می‌نشیند و پس‌زمینه ندارد؛
+<?php /* لوگوی پلی‌لیست همیشه بالا-چپ می‌نشیند و پس‌زمینه ندارد؛
         روی تصویر روشن هم باید خوانا بماند، پس یک سایه‌ی نرم دارد.
         z-index بالاتر از اسلایدهاست تا با عوض شدن تصویر نپرد. */ ?>
-#brand{position:absolute;top:14px;right:14px;z-index:60;display:none;}
+#brand{position:absolute;top:14px;left:14px;z-index:60;display:none;}
 #brand img{width:110px;display:block;
            -webkit-filter:drop-shadow(0 2px 6px rgba(0,0,0,.55));}
-<?php /* دمای هوا: بالا-چپ، شفاف. عمدا بدون کادر توپر — روی تیزر
+<?php /* دمای هوا: بالا-راست، شفاف. عمدا بدون کادر توپر — روی تیزر
         تبلیغاتی یک مستطیل مشکی مثل خرابی دیده می‌شود. */ ?>
-#wx{position:absolute;top:14px;left:14px;z-index:60;display:none;
+#wx{position:absolute;top:14px;right:14px;z-index:60;display:none;
     color:#fff;font-family:Tahoma,Arial,sans-serif;
     text-shadow:0 2px 6px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.9);
     -webkit-transition:opacity .6s;transition:opacity .6s;opacity:0;}
 #wx-t{font-size:34px;font-weight:700;line-height:1;}
 #wx-s{font-size:15px;margin-top:4px;opacity:.9;}
-<?php /* ساعت از بالا-راست به پایین-راست رفت: جای بالا-راست حالا لوگوی
+<?php /* ساعت از بالا-راست به پایین-راست رفت: جای بالا-چپ حالا لوگوی
         همیشگی است و دو عنصر روی هم می‌افتادند. بالای نوار تیکر
         می‌نشیند تا وقتی تیکر روشن است پشتش پنهان نشود. */ ?>
-<?php /* ساعت پیش‌فرض روشن است. قبلا فقط با کلیدِ show_clock در تنظیماتِ
-        صفحه روشن می‌شد و آن تنظیمات روی صفحه‌های واقعی هتل خالی بود،
-        پس عملا هیچ تلویزیونی ساعت نداشت. برای خاموش کردنش باید
-        show_clock صراحتا false باشد. */ ?>
+<?php /* عنصر #clock همیشه با display:none رندر می‌شود — حذفِ نمایشِ
+        ساعت به درخواستِ اپراتور. */ ?>
 #clock{position:absolute;z-index:60;bottom:54px;right:14px;padding:7px 16px;background:rgba(0,0,0,.55);border-radius:8px;font:700 28px/1 monospace;color:#fff;<?= $clk?'':'display:none;'?>}
 <?php /* تابلوی پرواز — با table نه flex: روی WebKit ماپل flex نسخه‌ی
         قدیمی است و ستون‌ها جابه‌جا می‌شوند. واحدها درصدی‌اند تا روی
@@ -161,7 +161,7 @@ html.on-video,html.on-video body,html.on-video #c{background:transparent;}
   <div id="brand"><img id="brand-img" src="" alt=""></div>
   <div id="wx"><div id="wx-t">--°</div><div id="wx-s"></div></div>
   <div id="clock">--:--</div>
-  <div id="ticker"><div id="tick"><?= e($ticker).'&nbsp;&nbsp;&nbsp;&nbsp;'.e($ticker) ?></div></div>
+  <div id="ticker"><div id="tick"><span class="tk"><?= e($ticker) ?>&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="tk"><?= e($ticker) ?>&nbsp;&nbsp;&nbsp;&nbsp;</span></div></div>
   <?php endif; ?>
 </div>
 
@@ -227,7 +227,7 @@ function guardFullscreen(v) {
   }
   /* نام رویداد روی وبکیت تلویزیون‌ها فرق می‌کند؛ به همه گوش می‌دهیم */
   if (v.addEventListener) {
-    v.addEventListener('webkitbeginfullscreen', exitFs, false);
+    v.addEventListener('webkitbeginfullscreen', function(){ __fs++; exitFs(); }, false);
     v.addEventListener('webkitfullscreenchange', reassertOverlays, false);
     v.addEventListener('fullscreenchange', reassertOverlays, false);
   }
@@ -276,8 +276,9 @@ function sizeVideo(v, item) {
      عرض و ارتفاع می‌گرفت؛ با مقیاس، همان یعنی ویدیوی چسبیده به
      گوشهٔ بالا-چپ. */
   function place(tw, th) {
-    tw = Math.ceil(tw * PLANE_SCALE);
-    th = Math.ceil(th * PLANE_SCALE);
+    var ps = planeScale();
+    tw = Math.ceil(tw * ps);
+    th = Math.ceil(th * ps);
     v.setAttribute('width',  tw);
     v.setAttribute('height', th);
     v.style.width      = tw + 'px';
@@ -328,18 +329,48 @@ $__build = $__build !== false && trim($__build) !== '' ? trim($__build) : '0';
    می‌گیرد. حاصل: ویدیو وسطِ صفحه با نوار سیاه دور تا دور — همان
    «از هر طرف ۲۰ سانت مشکی».
    جاوااسکریپت اندازهٔ واقعی پنل را نمی‌بیند (screen.width هم ۱۲۸۰
-   می‌گوید)، پس عدد حدس‌زدنی نیست و باید تنظیم‌شدنی باشد. ۱ یعنی
-   دست‌نزن؛ برای پنل Full HD با بومِ ۷۲۰p مقدار ۱٫۵ درست است. */
-$__pscale = isset($settings['plane_scale']) ? (float)$settings['plane_scale'] : 1.0;
-if ($__pscale < 1 || $__pscale > 3) $__pscale = 1.0;
+   می‌گوید)، پس نسبت را از فیلد resolution خود صفحه می‌گیریم و
+   خودکار حساب می‌کنیم (پنل Full HD با بومِ ۷۲۰p ← ۱٫۵). اگر
+   اپراتور `plane_scale` را دستی داده باشد همان اولویت دارد. */
+$__pscale = isset($settings['plane_scale']) ? (float)$settings['plane_scale'] : 0.0;
+if ($__pscale < 0 || $__pscale > 3) $__pscale = 0.0;
+
+/* پنلِ فیزیکی از فیلد resolution؛ اگر خالی/نامعتبر باشد خودکار خاموش
+   می‌ماند و همان ۱ (دست‌نزن) استفاده می‌شود. */
+$__panelW = 0; $__panelH = 0;
+if (preg_match('/(\d{3,4})\s*[x×]\s*(\d{3,4})/u', (string)($screen['resolution'] ?? ''), $__pm)) {
+    $__panelW = (int)$__pm[1];
+    $__panelH = (int)$__pm[2];
+}
 ?>
 var PAGE_BUILD  = <?= json_encode($__build) ?>;
-var PLANE_SCALE = <?= json_encode($__pscale) ?>;
+var PLANE_SCALE = <?= json_encode($__pscale) ?>;   /* ۰ = خودکار */
+var PANEL_W = <?= (int)$__panelW ?>, PANEL_H = <?= (int)$__panelH ?>;
+
+/* نسبتِ پنل به بوم — فقط وقتی پنل هم‌نسبت و بزرگ‌تر است
+   (۱۲۸۰×۷۲۰ روی پنل Full HD ← ۱٫۵). ناهم‌نسبت‌ها دست‌نخورده. */
+function planeScale() {
+  if (PLANE_SCALE > 0) return PLANE_SCALE;
+  var c = document.getElementById('c');
+  var cw = (c && c.offsetWidth) || 0;
+  var ch = (c && c.offsetHeight) || 0;
+  if (!cw || !ch || !PANEL_W || !PANEL_H) return 1;
+  var sx = PANEL_W / cw, sy = PANEL_H / ch;
+  if (sx < 1.05 || sy < 1.05) return 1;
+  if (Math.abs(sx - sy) > 0.1) return 1;
+  var s = (sx + sy) / 2;
+  if (s < 1) s = 1;
+  if (s > 3) s = 3;
+  return Math.round(s * 100) / 100;
+}
 
 var SERVER = window.location.origin;
 var CODE   = '<?= e($screen['code']??'') ?>';
 var __plSig = null;   /* امضای پلی‌لیستِ در حال پخش */
 var pl = [], ci = 0, tm = null, curSlide = null;
+/* عيب‌يابيِ پرشِ ويديو — در ضربان گزارش مي‌شود */
+var __adv = '', __ev = '', __t1 = -1, __t3 = -1, __pw = 0, __fs = 0, __hist = '';
+function _sec(v) { v = Number(v) || 0; return Math.round(v * 10) / 10; }
 /* نگهبانِ پیشرفتِ ویدیو. بیرون از play() است تا با عوض‌شدن آیتم حتما
    خاموش شود؛ نگهبانِ آیتمِ رفته اگر زنده بماند آیتمِ تازه را رد می‌کند. */
 var progTimer = null;
@@ -404,82 +435,145 @@ setInterval(updateClock, 1000);
 updateClock();
 
 // ─── Ticker ───────────────────────────────────────────────────
-<?php /* مثل ساعت، این هم دیگر پشت شرط PHP نیست. متن زیرنویس حالا از
-        پلی‌لیست می‌آید و ممکن است بعد از رندر صفحه برسد؛ با شرط PHP،
-        حلقه‌ی حرکت اصلا داخل صفحه چاپ نمی‌شد و متن بی‌حرکت می‌ماند —
-        بدون هیچ خطایی، فقط یک نوار ساکن. */ ?>
+/* نوار زیرنویس: پیوسته، بدون «برگشت به اول».
+   نسخهٔ قبل به اندازهٔ *نصفِ عرض کل* جلو می‌رفت که با عرضِ یک تکرارِ
+   متن برابر نیست؛ پایانِ هر چرخه یک پرش و «شروع از اول» دیده می‌شد.
+   حالا چند نسخهٔ یکسان از متن روی نوار است و حرکت دقیقا به اندازهٔ
+   *یک نسخه* می‌چرخد، پس لحظهٔ چرخش همان تصویرِ قبلی است.
+   جهت: چپ به راست — از «منهای یک دوره» شروع و به صفر می‌رسد. */
 var _tickTimer = null;
+var _tickText  = null;   /* متنی که همین حالا روی نوار است */
+var _tickOne   = '';     /* یک نسخهٔ آماده: متنِ ایمن‌شده + فاصلهٔ تکرار */
+var _tickOn    = false;  /* حرکت در جریان است؟ */
 
-function startTicker() {
+/* نوار را با n نسخه از متن می‌سازد */
+function tvTickerBuild(txt, n) {
+  var t = document.getElementById('tick');
+  if (!t) return;
+  _tickOne = TV_esc(txt) + '&nbsp;&nbsp;&nbsp;&nbsp;';
+  var html = '', i;
+  for (i = 0; i < n; i++) html += '<span class="tk">' + _tickOne + '</span>';
+  t.innerHTML = html;
+  _tickText = txt;
+}
+
+function tvTickerStop() {
+  if (_tickTimer) { clearInterval(_tickTimer); _tickTimer = null; }
+  var t = document.getElementById('tick');
+  if (t) {
+    t.style.webkitAnimation = 'none';
+    t.style.animation = 'none';
+  }
+  _tickOn = false;
+}
+
+function startTicker(txt) {
   var t = document.getElementById('tick');
   var w = document.getElementById('ticker');
   if (!t || !w) return;
 
-  /* متن خالی یعنی نواری برای نشان دادن نیست */
+  /* متنِ تازه از پلی‌لیست: فقط اگر واقعا عوض شده باشد نوار از نو
+     ساخته می‌شود و انیمیشن از صفر شروع می‌شود. پیش‌تر هر بار که
+     پلی‌لیست خوانده می‌شد این کار تکرار می‌شد و همان «ریست هر چند
+     ثانیه» دیده می‌شد. */
+  if (typeof txt === 'string') {
+    if (txt === _tickText && _tickOn) return;
+    if (txt !== _tickText) tvTickerBuild(txt, 2);
+  }
+
   if (!t.innerHTML) { w.style.display = 'none'; return; }
 
-  /* نمایان کردن باید قبل از اندازه‌گیری باشد: نوار با display:none
-     رندر می‌شود و فرزندِ عنصر پنهان همیشه offsetWidth صفر دارد. با
-     ترتیب برعکس، شرطِ محافظ خودش نوار را برای همیشه پنهان نگه
-     می‌داشت — بدون هیچ خطایی. */
+  /* نمایان کردن باید قبل از اندازه‌گیری باشد: فرزندِ عنصر پنهان
+     همیشه عرض صفر دارد. */
   w.style.display = 'block';
 
-  /* حالا که در جریان چیدمان است، اندازه معنا دارد */
-  if (t.offsetWidth === 0) { w.style.display = 'none'; return; }
+  var spans = t.getElementsByTagName('span');
+  if (!spans.length) { w.style.display = 'none'; return; }
+  if (!_tickOne) _tickOne = spans[0].innerHTML;
 
-  /* فاصله‌ی پیش از تکرار = یک عرض صفحه، هرچقدر که هست. با عدد ثابت
-     ۱۹۲۰ روی تلویزیون ۱۲۸۰ یک شکاف خالیِ طولانی وسط تیکر می‌افتاد. */
+  /* عرضِ یک تکرار = متن + فاصلهٔ پیش از تکرارِ بعدی */
+  var period = spans[0].offsetWidth;
+  if (!period) { w.style.display = 'none'; return; }
+
+  /* به‌قدرِ کافی نسخه تا در تمام مدتِ چرخه عرضِ صفحه پر بماند:
+     حرکت یک دوره است، پس (تعداد - ۱) دوره باید از صفحه بیشتر باشد. */
   var vw = document.getElementById('c').offsetWidth || 1280;
-  t.style.paddingRight = vw + 'px';
+  var need = Math.ceil(vw / period) + 1;
+  if (spans.length < need) {
+    var add = '', i;
+    for (i = spans.length; i < need; i++) add += '<span class="tk">' + _tickOne + '</span>';
+    t.innerHTML += add;
+  }
 
-  /* اگر متن عوض شود این دوباره صدا زده می‌شود؛ بدون پاک‌کردن تایمر
-     قبلی، دو حلقه هم‌زمان حرکت را می‌نویسند و نوار تند و پرشی می‌شود. */
-  if (_tickTimer) { clearInterval(_tickTimer); _tickTimer = null; }
+  tvTickerStop();
 
-  /* ── چرا دیگر setInterval(16ms) نیست ───────────────────────────────
-     نسخهٔ قبل ۶۰ بار در ثانیه `left` را از جاوااسکریپت می‌نوشت. تغییر
-     `left` چیدمان را دوباره حساب می‌کند (reflow) و روی موتور ماپلِ
-     تلویزیون — همان سخت‌افزاری که این پروفایل برایش نوشته شده — این
-     کار با دیکود ویدیو بر سر یک هسته رقابت می‌کرد. نتیجه روی تابلوی
-     واقعی: پرش و کندی پخش.
-
-     حالا حرکت با انیمیشن CSS روی `transform` است: مرورگر آن را روی
-     لایهٔ ترکیب‌بندی اجرا می‌کند، بدون reflow و بدون کار جاوااسکریپت.
-     اگر این موتور انیمیشن CSS نداشته باشد، به همان تایمر برمی‌گردیم
-     ولی با فاصلهٔ ۳۳ میلی‌ثانیه (۳۰ فریم) که نصف بار قبلی است. */
-  var dist  = t.offsetWidth;
-  var speed = 90;                                  // پیکسل در ثانیه
-  var secs  = Math.max(8, Math.round(dist / speed));
+  var secs  = Math.max(1, Math.round(period / 90 * 100) / 100);  /* ~۹۰ پیکسل بر ثانیه */
   var st    = t.style;
   var canCss = ('webkitAnimationName' in st) || ('animationName' in st);
 
+  st.left = '0px';
+
   if (canCss) {
-    t.style.left = '0px';
-    /* کلید انیمیشن یک‌بار ساخته می‌شود؛ ساختن دوباره‌اش در هر
-       به‌روزرسانی متن، استایل‌شیت را بی‌دلیل بزرگ می‌کند. */
-    if (!document.getElementById('tick-kf')) {
-      var sEl = document.createElement('style');
-      sEl.id = 'tick-kf';
-      sEl.appendChild(document.createTextNode(
-        '@-webkit-keyframes tickmove{from{-webkit-transform:translateX(0)}' +
-        'to{-webkit-transform:translateX(-' + Math.round(dist / 2) + 'px)}}' +
-        '@keyframes tickmove{from{transform:translateX(0)}' +
-        'to{transform:translateX(-' + Math.round(dist / 2) + 'px)}}'
-      ));
-      (document.head || document.getElementsByTagName('head')[0]).appendChild(sEl);
+    var kf = document.getElementById('tick-kf');
+    if (!kf) {
+      kf = document.createElement('style');
+      kf.id = 'tick-kf';
+      (document.head || document.getElementsByTagName('head')[0]).appendChild(kf);
     }
+    /* عرضِ تکرار با هر متنِ تازه عوض می‌شود، پس هر بار بازنویسی می‌شود */
+    kf.innerHTML =
+      '@-webkit-keyframes tickmove{from{-webkit-transform:translateX(-' + period + 'px)}to{-webkit-transform:translateX(0)}}' +
+      '@keyframes tickmove{from{transform:translateX(-' + period + 'px)}to{transform:translateX(0)}}';
     st.webkitAnimation = 'tickmove ' + secs + 's linear infinite';
     st.animation       = 'tickmove ' + secs + 's linear infinite';
+    _tickOn = true;
+
+    /* نگهبان: اگر موتورِ تلویزیون انیمیشنِ تزریقی را اجرا نکند، نوار
+       ساکن می‌ماند. سه‌بار در دو ثانیه چک می‌شود؛ اگر transform هیچ
+       وقت عوض نشده باشد، با تایمرِ جاوااسکریپت ادامه می‌دهیم. */
+    var probeN = 0;
+    var probe = setInterval(function () {
+      probeN++;
+      if (!_tickOn) { clearInterval(probe); return; }
+      if (tvTickerMoved(t) !== null) { clearInterval(probe); return; }
+      if (probeN >= 3) { clearInterval(probe); tvTickerTimer(period, secs); }
+    }, 700);
     return;
   }
 
-  var pos = 0;
-  t.style.left = '0px';
-  _tickTimer = setInterval(function(){
-    pos -= 3;
-    if (pos < -t.offsetWidth / 2) pos = 0;
-    t.style.left = pos + 'px';
-  }, 33);
+  tvTickerTimer(period, secs);
+}
+
+/* مسیرِ جایگزین: حرکت با تایمر، روی transform.
+   transform چیدمان را دوباره حساب نمی‌کند، برخلاف left — همان دلیلی
+   که نسخهٔ قبل از setInterval روی left کنار گذاشته شد. */
+function tvTickerTimer(period, secs) {
+  var t = document.getElementById('tick');
+  if (!t) return;
+  t.style.webkitAnimation = 'none';
+  t.style.animation = 'none';
+  if (_tickTimer) { clearInterval(_tickTimer); _tickTimer = null; }
+  var step = period / (secs * 30);     /* ۳۰ فریم در ثانیه */
+  var pos  = -period;
+  _tickOn  = true;
+  var paint = function () {
+    pos += step;
+    if (pos >= 0) pos -= period;
+    t.style.webkitTransform = 'translateX(' + pos.toFixed(1) + 'px)';
+    t.style.transform       = 'translateX(' + pos.toFixed(1) + 'px)';
+  };
+  paint();
+  _tickTimer = setInterval(paint, 33);
+}
+
+/* transform واقعیِ روی عنصر؛ null یعنی هنوز هیچ انیمیشنی اعمال نشده */
+function tvTickerMoved(el) {
+  var cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
+  if (!cs) return null;
+  var v = cs.webkitTransform || cs.transform ||
+          (cs.getPropertyValue ? cs.getPropertyValue('-webkit-transform') : '');
+  if (!v || v === 'none') return null;
+  return v;
 }
 
 startTicker();
@@ -495,7 +589,7 @@ function fixUrl(u) {
    تا امروز وقتی برنامهٔ فعالی نبود، پلیر فقط هر ۳۰ ثانیه دوباره
    می‌پرسید و همان آخرین فریم روی صفحه می‌ماند؛ نتیجه «تلویزیون
    خاموش/سیاه» بود. حالا یک صفحهٔ برندشده می‌ماند تا تابلو روشن به
-   نظر برسد، و ضربان بازه را دوباره بررسی می‌کند. */
+   نظر برسد، و ضربان هر ۱۵ ثانیه بازه را دوباره بررسی می‌کند. */
 var IDLE_TITLE = <?= json_encode($idleTitle, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 var IDLE_SUB   = <?= json_encode($idleSub,   JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 var __idle = false;
@@ -504,15 +598,11 @@ function showIdle() {
   __idle = true;
   clearTimeout(tm);
   stopProg();
+  releaseVideos(null);
   var c = document.getElementById('c');
   if (!c) return;
   var old = c.getElementsByClassName ? c.getElementsByClassName('slide') : [];
   for (var i = old.length - 1; i >= 0; i--) {
-    var vs = old[i].getElementsByTagName ? old[i].getElementsByTagName('video') : [];
-    for (var k = 0; k < vs.length; k++) {
-      try { vs[k].pause(); } catch (e1) {}
-      try { vs[k].removeAttribute('src'); vs[k].load(); } catch (e2) {}
-    }
     if (old[i].parentNode) old[i].parentNode.removeChild(old[i]);
   }
   curSlide = null;
@@ -539,6 +629,7 @@ function loadPlaylist() {
       var d = JSON.parse(x.responseText);
       if (d.success && d.data && d.data.items && d.data.items.length) {
         __idle = false;
+        _markAdvance();   /* پلی‌لیست تازه = شروع تازهٔ شمارش نگهبان */
         /* overlayهای پنجره‌دار استودیو — هر بار با پلی‌لیست تازه از نو
            بار می‌شوند تا پنجره‌ی حذف‌شده روی تابلو نماند. */
         if (window.TVOV) TVOV.load(d.data.overlays);
@@ -573,19 +664,9 @@ function applyBrand(b) {
     }
   }
 
-  if (b.ticker_text) {
-    var t = document.getElementById('tick');
-    var w = document.getElementById('ticker');
-    if (t && w) {
-      /* دو نسخه پشت سر هم تا حلقه‌ی متن شکاف نداشته باشد — همان
-         کاری که رندر PHP هم می‌کند. */
-      t.innerHTML = TV_esc(b.ticker_text) + '&nbsp;&nbsp;&nbsp;&nbsp;'
-                  + TV_esc(b.ticker_text);
-      /* حرکت را از نو راه می‌اندازد — نمایش دادنِ تنها کافی نیست،
-         نوارِ ساکن همان چیزی است که تا حالا دیده می‌شد. */
-      startTicker();
-    }
-  }
+  /* متنِ یکسان نوار را از نو راه نمی‌اندازد؛ فقط وقتی عوض شد
+     بازسازی می‌شود. */
+  if (b.ticker_text) startTicker(b.ticker_text);
 
   if (b.weather && b.weather.enabled && b.weather.data) startWeather(b.weather);
 }
@@ -635,13 +716,46 @@ function makeSlide() {
  * می‌شد: دقیقا همان «چند ثانیه یک بار صفحه مشکی می‌شود» که گزارش شد.
  * حالا اول تازه ظاهر می‌شود، و تنها پس از پایان محوشدنش قبلی کنار
  * می‌رود. انیمیشن ۰٫۵ ثانیه است، پس ۵۰۰ms صبر می‌کنیم. */
+/* ── آزادکردنِ کاملِ دیکودرِ سخت‌افزاری ───────────────────────────
+   روی Maple یک پلنِ ویدیویی بیشتر نیست. اگر عنصرِ کليپِ قبلي هنوز
+   در DOM باشد و پخش/دیکود کند، پلن به کليپِ تازه نمی‌رسد: یک-دو
+   ثانیه تصویر، بعد ایستادنِ ساعت (readyState=4 و هیچ رویدادی)، بعد
+   رد شدن به کلیپ بعد. پیش‌تر برداشتنِ src فقط بعد از شروعِ کليپِ
+   تازه انجام می‌شد و همان‌جا خطِ لولهٔ رسانهٔ تازه را قطع می‌کرد؛
+   حالا پیش از ساختنِ عنصرِ تازه آزاد می‌شود. */
+var __rv = 0;
+function releaseVideos(keepSlide) {
+  var c = document.getElementById('c');
+  if (!c || !c.getElementsByTagName) return;
+  var vs = c.getElementsByTagName('video');
+  for (var k = vs.length - 1; k >= 0; k--) {
+    var v = vs[k];
+    if (keepSlide && keepSlide.contains && keepSlide.contains(v)) continue;
+    /* دست‌گیرها اول خالی می‌شوند؛ وگرنه عنصرِ در حالِ مرگ با ended خودش
+       آیتمِ تازه را هم رد می‌کند. */
+    try { v.onended = null; v.onerror = null; v.onplaying = null; v.oncanplay = null; } catch (e0) {}
+    try { v.pause(); } catch (e1) {}
+    try { v.removeAttribute('src'); v.load(); } catch (e2) {}
+    __rv++;
+  }
+}
+
 function swapSlide(newDiv) {
   var c = document.getElementById('c');
   c.appendChild(newDiv);
   setTimeout(function(){ newDiv.style.opacity = '1'; }, 20);
   if (curSlide) {
     var old = curSlide;
-    setTimeout(function(){
+    /* ── ویدیو روی ویدیو: بدون کراس‌فید ────────────────────────────
+       دو عنصرِ ویدیوییِ هم‌زمان روی یک پلن یعنی دیکودرِ قبلی هنوز
+       مشغول است وقتی تازه شروع می‌کند؛ همین باعث می‌شد تصویر پس از
+       چند ثانیه بایستد. اسلایدِ قبلی فورا برداشته می‌شود. */
+    var hasVideo = newDiv.getElementsByTagName && newDiv.getElementsByTagName('video').length > 0;
+    if (hasVideo) {
+      releaseVideos(newDiv);
+      if (old.parentNode) old.parentNode.removeChild(old);
+    } else {
+      setTimeout(function(){
       old.style.opacity = '0';
       setTimeout(function(){
         /* ویدیوی اسلایدِ رفته باید صریحا متوقف شود. اگر فقط از DOM
@@ -650,12 +764,16 @@ function swapSlide(newDiv) {
            «صفحه سیاه / تصویر گیرکرده» دیده می‌شد. */
         var vs = old.getElementsByTagName ? old.getElementsByTagName('video') : [];
         for (var k = 0; k < vs.length; k++) {
+          /* فقط pause. removeAttribute('src') + load() روي اين نسل خطِ
+             لولهٔ رسانه را از صفر مي‌کند و دانلودِ ويدیوي تازه را که
+             هم‌زمان در جريان است قطع مي‌کند: يک ثانيه تصوير، بعد فريز،
+             بعد کليپ بعد. */
           try { vs[k].pause(); } catch (e1) {}
-          try { vs[k].removeAttribute('src'); vs[k].load(); } catch (e2) {}
         }
         if (old.parentNode) old.parentNode.removeChild(old);
       }, 600);
-    }, 520);
+      }, 520);
+    }
   }
   curSlide = newDiv;
 }
@@ -756,8 +874,8 @@ function play(i) {
     }
 
     vid.loop  = false;
-    vid.onended = function() { stopProg(); nextItem(); };
-    vid.onerror = function() { stopProg(); setTimeout(nextItem, 1000); };
+    vid.onended = function() { stopProg(); __adv = 'ended@' + _sec(vid.currentTime) + '/' + _sec(vid.duration); nextItem(); };
+    vid.onerror = function() { stopProg(); __adv = 'error' + ((vid.error && vid.error.code) || 0) + '@' + _sec(vid.currentTime); setTimeout(nextItem, 1000); };
     /* ── تمام‌صفحه: جلوگیری، نه بیرون‌کشیدن ─────────────────────
        تا امروز فقط «اگر وارد شد بیرونش بیاور» بود. روی Orsay آن‌قدر
        دیر جواب می‌داد که تلویزیون یک قاب کامل سیاه نشان می‌داد و صدای
@@ -803,13 +921,28 @@ function play(i) {
       swapped = true;
       swapSlide(div);
     }
-    vid.onplaying = function() { sizeVideo(vid, item); revealIt(); };
-    vid.oncanplay = function() { sizeVideo(vid, item); tvPlay(vid); };
-    /* ابعاد ذاتی تا loadedmetadata معلوم نیست، ولی چون اندازه را از
-       صحنه می‌گیریم نه از فایل، می‌شود از همان اول هم ست کرد. */
-    vid.onloadedmetadata = function() { sizeVideo(vid, item); };
+    /* اندازه فقط پيش از پخش ست مي‌شود. تغيير ابعادِ عنصر ويديويي که
+       همين حالا پخش مي‌شود، پلن سخت‌افزاري را ري‌ست مي‌کند. */
+    vid.onplaying = function() { revealIt(); };
+    vid.oncanplay = function() { tvPlay(vid); };
+    /* No resize here: on Maple loadedmetadata often arrives after
+       playback has begun, and resizing a playing element resets the
+       hardware video plane - the clock stops at ~2s and the watchdog
+       skips the clip. Size is set before src, from item dims. */
+    vid.onpause     = function() { __pw++; };
+    vid.onwaiting   = function() { __ev = 'waiting'; };
+    vid.onstalled   = function() { __ev = 'stalled'; };
+    vid.onsuspend   = function() { __ev = 'suspend'; };
+    vid.onabort     = function() { __ev = 'abort'; };
+    vid.onemptied   = function() { __ev = 'emptied'; };
     sizeVideo(vid, item);
     vid.src = src;
+
+    /* نمونه‌گيري از زمان پخش — اگر پس از ۱٫۵ ثانيه هنوز صفر است،
+       تام‌لاين HTML تکان نمي‌خورد. در ضربان گزارش مي‌شود. */
+    __t1 = __t3 = -1;
+    setTimeout(function(){ __t1 = _sec(vid.currentTime); }, 1500);
+    setTimeout(function(){ __t3 = _sec(vid.currentTime); }, 4000);
 
     div.appendChild(vid);
     sizeVideo(vid, item);
@@ -852,7 +985,14 @@ function play(i) {
       }
       /* ۱۲ ثانیه بی‌حرکت: فایل واقعا باز نمی‌شود، رد کن. این آستانه
          عمدا بلند است؛ کوتاهش همان باگی بود که اصلاح شد. */
-      if (stuck >= 24) { stopProg(); revealIt(); nextItem(); }
+      if (stuck >= 24) { stopProg(); revealIt();
+        __adv = 'stuck#' + (item && item.id) + '@' + _sec(t) + ' p' + (vid.paused ? 1 : 0) +
+                ' df' + (vid.webkitDecodedFrameCount === undefined ? -1 : vid.webkitDecodedFrameCount) +
+                ' dr' + (vid.webkitDroppedFrameCount === undefined ? -1 : vid.webkitDroppedFrameCount) +
+                ' in' + (document.documentElement.contains(vid) ? 1 : 0) +
+                ' hid' + (document.webkitHidden ? 1 : 0) +
+                ' rs' + vid.readyState + ' bt' + _sec((vid.buffered && vid.buffered.length) ? vid.buffered.end(vid.buffered.length - 1) : -1);
+        nextItem(); }
     }, 500);
 
     if (dur > 0 && dur < 7200000) tm = setTimeout(nextItem, dur);
@@ -876,7 +1016,24 @@ function play(i) {
   }
 }
 
-function nextItem() { ci = (ci+1) % pl.length; play(ci); }
+function nextItem() {
+  _markAdvance();   /* نگهبان: پلیر واقعاً جلو رفته، پس گیر نیست */
+  if (!__adv) __adv = 'timer#' + (pl[ci] && pl[ci].id);
+  __hist = (__hist ? __hist + ' | ' : '') + __adv;
+  if (__hist.length > 150) __hist = __hist.slice(__hist.length - 150);
+  __adv = '';
+  stopProg();
+  /* اگر آیتمِ بعد ویدیوست، دیکودر همین حالا آزاد می‌شود — پیش از آن
+     که عنصرِ تازه ساخته شود، نه بعد از شروعِ آن. */
+  var nxt = pl[(ci + 1) % pl.length] || {};
+  var nSrc = nxt.file_url || nxt.src || nxt.file_path || nxt.url || '';
+  if ((nxt.type === 'video' || /\.(mp4|webm|ogv|mov)(\?|$)/i.test(nSrc))) {
+    releaseVideos(null);
+  }
+  ci = (ci+1) % pl.length;
+  /* یک تیک صبر تا ری‌ستِ خطِ لوله کامل شود، بعد کليپِ تازه. */
+  setTimeout(function(){ play(ci); }, 40);
+}
 
 /* ── محتوای پویا ────────────────────────────────────────────────
    فعلا فقط تابلوی پرواز. بقیه‌ی انواع (تابلوی رویداد، منو، اخبار)
@@ -1091,6 +1248,17 @@ function heartbeat() {
          اجرا می‌کند یا نسخه‌ی قدیمی را از کش خودش — و همه‌ی تشخیص‌های
          بعدی روی همین حدس بنا می‌شود. */
       build:   PAGE_BUILD,
+      /* چرا آيتم رد شد و پخش چقدر جلو رفت */
+      adv:     __adv || '-',
+      hist:    __hist || '-',
+      vn:      document.getElementsByTagName('video').length,
+      rv:      __rv,
+      sn:      document.getElementsByClassName('slide').length,
+      pw:      __pw,
+      fs:      __fs,
+      ev:      __ev || '-',
+      t1:      __t1,
+      t3:      __t3,
       /* وضعیت واقعیِ سه عنصری که دیده نمی‌شوند */
       wx:      (function(){ var e = document.getElementById('wx');
                   return e ? ((e.style.display || 'css') + '/' + (e.style.opacity === '' ? '-' : e.style.opacity)) : 'نیست'; })(),
@@ -1116,6 +1284,7 @@ function heartbeat() {
       body:    document.body.offsetWidth + 'x' + document.body.offsetHeight,
       stage:   c ? (c.offsetWidth + 'x' + c.offsetHeight) : '-',
       dpr:     window.devicePixelRatio || 1,
+      plane:   planeScale(),
       /* اندازه‌ی واقعیِ عنصر ویدیو در برابر اندازه‌ی ذاتی فایل — تنها
          راهِ دیدنِ اینکه sizeVideo روی خود دستگاه اثر کرده یا نه. */
       vid:     (function(){
@@ -1129,6 +1298,100 @@ function heartbeat() {
   }));
 }
 setInterval(heartbeat, 15000);
+
+/* ── نگهبان (watchdog) ─────────────────────────────────────────────
+   تجربهٔ سایت پالاس: بعد از چند ساعت کار، تلویزیون Orsay صفحهٔ خالی
+   نشان می‌دهد در حالی که پلیر هنوز زنده است. مرورگر Maple 2013 بعد از
+   هزاران تعویض اسلاید حافظه‌اش را از دست می‌دهد و دیگر چیزی رسم
+   نمی‌کند؛ تا امروز تنها راه، ریستارت دستی تلویزیون بود.
+
+   سه لایه، از سبک به سنگین:
+     ۱) آیتم عوض نشده و محتوا هم روی صفحه نیست → پلی‌لیست از نو.
+     ۲) دو بار پشت سر هم همین حال → ری‌لود کامل صفحه.
+     ۳) ری‌لود پیشگیرانه در ساعتی که کسی تماشا نمی‌کند، و سقف
+        روشن‌بودن، تا حافظه هرگز به نقطهٔ مرگ نرسد.
+
+   صفحهٔ آماده (`__idle`) عمداً است و گیر محسوب نمی‌شود. */
+var __lastAdvance = new Date().getTime();
+var __lastDraw    = new Date().getTime();
+var __expectAt    = 0;          /* وقتی آیتم جاری باید عوض شود */
+var __lastVideoT  = -1;
+var __bootAt      = new Date().getTime();
+var __stallStrikes = 0;
+var __nightDone    = false;
+var WATCHDOG_STALL_MS = 6 * 60 * 1000;        /* ۶ دقیقه بدون هیچ نشانهٔ زندگی */
+var WATCHDOG_GRACE_MS = 3 * 60 * 1000;        /* مهلت بعد از پایان مورد انتظار */
+var WATCHDOG_NIGHT_H  = 4;                    /* ۴ صبح */
+var WATCHDOG_MAX_UP   = 12 * 3600 * 1000;     /* ۱۲ ساعت روشن */
+
+/* شمارندهٔ تعویض اسلاید — nextItem هر بار این را جلو می‌برد */
+function _markAdvance() { __lastAdvance = new Date().getTime(); __stallStrikes = 0; }
+
+/* زمان واقعیِ ویدیوی فعال. تنها نشانهٔ زندگی روی ویدیوی بلند که
+   تایمر ندارد و فقط با `ended` جلو می‌رود. */
+function _videoClock() {
+  var vs = document.getElementsByTagName('video');
+  for (var i = vs.length - 1; i >= 0; i--) {
+    var v = vs[i];
+    if (!v.paused || v.currentTime > 0) return v.currentTime;
+  }
+  return -1;
+}
+
+/* آیا چیزی روی صحنه رسم شده؟ اگر همهٔ اسلایدها حذف شده باشند،
+   صفحه خالی است حتی اگر تایمرها هنوز بچرخند. */
+function _stageEmpty() {
+  var c = document.getElementById('c');
+  if (!c) return true;
+  var kids = c.getElementsByTagName('div');
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i].className && String(kids[i].className).indexOf('slide') >= 0) return false;
+  }
+  return true;
+}
+
+function watchdog() {
+  /* صفحهٔ آماده یا پلی‌لیستِ هنوز بارنشده، گیر نیست */
+  if (__idle) return;
+  if (!pl.length) return;
+
+  var now = new Date().getTime();
+
+  /* ویدیو خودش جلو می‌رود؟ اگر بله، پلیر سالم است حتی اگر تایمری نباشد */
+  var vt = _videoClock();
+  var videoMoving = (vt > 0 && vt !== __lastVideoT);
+  __lastVideoT = vt;
+  if (videoMoving) { __lastAdvance = now; __stallStrikes = 0; return; }
+
+  /* آیتم جاری هنوز در مهلت خودش است؟ */
+  if (__expectAt > 0 && now < __expectAt + WATCHDOG_GRACE_MS) return;
+
+  var quiet = now - Math.max(__lastAdvance, __lastDraw);
+  if (quiet < WATCHDOG_STALL_MS) return;
+
+  /* از اینجا به بعد: گیر کرده */
+  __stallStrikes++;
+  __lastAdvance = now;   /* تا ۶ دقیقهٔ بعد دوباره شمرده نشود */
+
+  if (__stallStrikes >= 2 || _stageEmpty()) {
+    hardReload();
+    return;
+  }
+  loadPlaylist();
+
+  /* ری‌لود شبانه: یک بار در همان ساعت، فقط اگر مدتی روشن بوده */
+  var d = new Date();
+  if (!__nightDone && d.getHours() === WATCHDOG_NIGHT_H && (now - __bootAt) > 3600 * 1000) {
+    __nightDone = true;
+    hardReload();
+    return;
+  }
+  /* اگر شبانه از دست رفت، سقف روشن‌بودن جایگزینش است */
+  if ((now - __bootAt) > WATCHDOG_MAX_UP && d.getHours() >= WATCHDOG_NIGHT_H && d.getHours() < 8) {
+    hardReload();
+  }
+}
+setInterval(watchdog, 60000);
 
 // ─── Instant broadcast ────────────────────────────────────────
 var instTm = null;

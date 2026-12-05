@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 namespace App\Controllers\Web;
 use App\Core\{Controller, Request, Auth};
+use App\Services\SystemDoctor;
 
 class SettingsController extends Controller
 {
@@ -12,7 +13,37 @@ class SettingsController extends Controller
         try {
             $apiKeys = $this->db->rows("SELECT * FROM api_keys WHERE tenant_id=? AND is_active=1 ORDER BY created_at DESC", [Auth::tenantId()]);
         } catch (\Throwable) {}
-        $this->view('settings.index', compact('tenant','locations','apiKeys') + ['title' => 'تنظیمات سیستم']);
+
+        /* پزشک سیستم — عیب‌یابی از داخل پنل، بدون SSH.
+           اگر خواندن وضعیت شکست بخورد، صفحه نباید کامل از کار بیفتد. */
+        $doctor = [];
+        try {
+            $doctor = (new SystemDoctor())->snapshot();
+        } catch (\Throwable $e) {
+            $doctor = ['error' => $e->getMessage()];
+        }
+
+        $this->view('settings.index', compact('tenant','locations','apiKeys','doctor') + ['title' => 'تنظیمات سیستم']);
+    }
+
+    /**
+     * POST /admin/settings/doctor — راه‌اندازی/بارگذاری مجدد یک سرویس.
+     *
+     * فقط دو کنش و چهار سرویس. نام یونیت هرگز از ورودی نمی‌آید؛
+     * SystemDoctor فهرست ثابت دارد و helper روت هم خودش دوباره
+     * بررسی می‌کند. دسترسی: همان `settings.view` صفحهٔ تنظیمات.
+     */
+    public function doctorAction(Request $req): void
+    {
+        $action  = (string)$req->post('action', '');
+        $service = (string)$req->post('service', '');
+
+        $result = (new SystemDoctor())->act($action, $service);
+
+        $this->log('settings.service.' . ($result['ok'] ? 'ok' : 'fail'), 'System', null, [],
+                   ['action' => $action, 'service' => $service, 'state' => $result['state']]);
+        $this->flash($result['ok'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/settings#doctor');
     }
 
     public function update(Request $req): void
