@@ -195,6 +195,32 @@ $silent = array_values(array_filter($screens, static fn($s) => in_array($s['stat
     <?php endif; ?>
   </div>
 
+  <!-- لاگ‌ها -->
+  <?php $logs = $doctor['logs'] ?? []; ?>
+  <?php if (!empty($logs)): ?>
+  <div class="hm-panel hm-mb-4">
+    <div class="hm-panel-h"><i class="fas fa-file-lines"></i> لاگ‌ها</div>
+    <?php
+    $ageFa = static function (int $age) use ($num): string {
+        if ($age < 0) return 'نوشته نشده';
+        if ($age < 120) return 'همین حالا';
+        if ($age < 3600) return $num(intdiv($age, 60)) . ' دقیقه پیش';
+        if ($age < 86400) return $num(intdiv($age, 3600)) . ' ساعت پیش';
+        return $num(intdiv($age, 86400)) . ' روز پیش';
+    };
+    foreach ($logs as $lg): ?>
+    <div class="hm-kv-row">
+      <span><?= e($lg['label']) ?></span>
+      <b><?= e($bytes((int)$lg['size'])) ?> · <?= e($ageFa((int)$lg['age'])) ?></b>
+    </div>
+    <?php endforeach; ?>
+    <p class="hint hm-mt-3">
+      لاگ متریک تابلوها روشن است و هر روز چرخش می‌کند (۷ نسخه نگه داشته می‌شود).
+      برای خاموش‌کردنش در <code dir="ltr">.env</code> مقدار <code dir="ltr">PLAYER_METRICS_LOG=0</code> را بگذارید.
+    </p>
+  </div>
+  <?php endif; ?>
+
   <!-- اطلاعات فنی -->
   <div class="hm-panel hm-mb-4">
     <div class="hm-panel-h"><i class="fas fa-circle-info"></i> اطلاعات سیستم</div>

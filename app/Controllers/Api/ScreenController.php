@@ -82,11 +82,21 @@ class ScreenController extends Controller
            بازرسی نیست، این تنها راهِ دیدنِ اعداد واقعی است؛ بدون آن هر
            تشخیصی حدس می‌ماند.
 
-           پیش‌فرض خاموش است و با PLAYER_METRICS_LOG=1 روشن می‌شود:
-           نُه تابلو که هر ۱۵ ثانیه ضربان می‌زنند، همیشه‌روشن یعنی یک
-           لاگِ بی‌پایان. */
-        if (!empty($body['metrics']) && is_array($body['metrics'])
-            && (string)env('PLAYER_METRICS_LOG', '') === '1') {
+           حالا **روشن است** و فقط با PLAYER_METRICS_LOG=0 خاموش می‌شود.
+           چرا برعکس شد: وقتی خاموش بود، دقیقاً وقتی به آن نیاز داشتیم
+           (تابلویی که بعد از چند ساعت خالی می‌شود) هیچ سابقه‌ای نداشتیم
+           و باید از صفر منتظر می‌ماندیم تا تکرار شود. حجمش هم مهار
+           شده: logrotate روزانه می‌چرخاند و اینجا سقف ۵۰ مگابایتی
+           گذاشته شده تا اگر چرخش از کار افتاد، دیسک پر نشود. */
+        $logFile = ROOT_PATH . '/storage/logs/tv-metrics.log';
+        $logOn   = (string)env('PLAYER_METRICS_LOG', '1') !== '0';
+        if ($logOn && !empty($body['metrics']) && is_array($body['metrics'])) {
+            /* نگهبان حجم: اگر چرخش لاگ کار نکرد، خودمان جای خالی می‌کنیم */
+            clearstatcache(true, $logFile);
+            if (is_file($logFile) && @filesize($logFile) > 50 * 1024 * 1024) {
+                @rename($logFile, $logFile . '.1');
+            }
+
             $parts = [];
             foreach ($body['metrics'] as $k => $val) {
                 if (is_scalar($val)) {
@@ -94,7 +104,7 @@ class ScreenController extends Controller
                 }
             }
             @file_put_contents(
-                ROOT_PATH . '/storage/logs/tv-metrics.log',
+                $logFile,
                 '[' . date('H:i:s') . '] ' . $screen['code'] . ' ' . implode('  ', $parts) . "\n",
                 FILE_APPEND | LOCK_EX
             );

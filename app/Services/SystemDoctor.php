@@ -41,8 +41,11 @@ class SystemDoctor
         $memory   = $this->memory();
         $screens  = $this->screens();
 
+        $logs = $this->logs();
+
         return [
             'services' => $services,
+            'logs'     => $logs,
             'disk'     => $disk,
             'memory'   => $memory,
             'load'     => $this->load(),
@@ -50,7 +53,7 @@ class SystemDoctor
             'php'      => $this->phpInfo(),
             'app'      => $this->appInfo(),
             'screens'  => $screens,
-            'checks'   => $this->checks($services, $disk, $memory, $screens),
+            'checks'   => $this->checks($services, $disk, $memory, $screens, $logs),
             'helper'   => $this->helperReady(),
         ];
     }
@@ -278,7 +281,7 @@ class SystemDoctor
      *
      * @return array<int,array{level:string,title:string,text:string,action:?string}>
      */
-    private function checks(array $services, array $disk, array $memory, array $screens): array
+    private function checks(array $services, array $disk, array $memory, array $screens, array $logs = []): array
     {
         $out = [];
 
@@ -331,6 +334,56 @@ class SystemDoctor
             ];
         }
 
+        /* لاگ متریک: اگر تابلوها زنده‌اند ولی فایل یک ساعت است نوشته
+           نشده، یعنی فلگ لاگ خاموش شده یا نوشتن شکست می‌خورد. بدون
+           این هشدار، کسی متوجه نمی‌شود و دوباره موقع عیب‌یابی دست‌خالی
+           می‌مانیم — همان چیزی که یک بار اتفاق افتاد. */
+        $m = $logs['metrics'] ?? null;
+        $liveScreens = array_filter($screens, static fn($s) => $s['state'] === 'ok' || $s['state'] === 'late');
+        if ($m && $liveScreens && $m['age'] > 3600) {
+            $out[] = [
+                'level'  => 'warn',
+                'title'  => 'لاگ متریک تابلوها تازه نیست',
+                'text'   => 'تابلوها ضربان می‌زنند ولی فایل متریک بیش از یک ساعت است نوشته نشده — '
+                            . 'PLAYER_METRICS_LOG=0 شده یا مجوز نوشتن در storage/logs از دست رفته.',
+                'action' => null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * وضعیت لاگ‌های خود برنامه.
+     *
+     * چرا: «لاگ روشن است» را نمی‌شود از روی تنظیمات فهمید — فلگ در
+     * .env است و اگر کسی عوضش کند هیچ‌جا دیده نمی‌شود. تنها نشانهٔ
+     * واقعی، تازگی نوشتن فایل است.
+     *
+     * @return array<string,array{label:string,path:string,size:int,mtime:?int,age:int}>
+     */
+    public function logs(): array
+    {
+        $spec = [
+            'metrics' => ['label' => 'متریک تابلوها', 'file' => 'tv-metrics.log'],
+            'cron'    => ['label' => 'کارهای زمان‌بندی‌شده', 'file' => 'cron.log'],
+        ];
+
+        $out = [];
+        $now = time();
+        foreach ($spec as $key => $s) {
+            $path = STORAGE_PATH . '/logs/' . $s['file'];
+            clearstatcache(true, $path);
+            $exists = is_file($path);
+            $mtime  = $exists ? (int)@filemtime($path) : null;
+            $out[$key] = [
+                'label' => $s['label'],
+                'path'  => $path,
+                'size'  => $exists ? (int)@filesize($path) : 0,
+                'mtime' => $mtime,
+                'age'   => $mtime ? max(0, $now - $mtime) : -1,
+            ];
+        }
         return $out;
     }
 
