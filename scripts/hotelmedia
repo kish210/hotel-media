@@ -81,6 +81,8 @@ usage() {
   hotelmedia update --no-reset-admin
                                 همین، بی‌دست‌زدن به رمز مدیر کل
   hotelmedia update --connect   وصل‌کردن یک‌بارهٔ نصب به مخزن گیت
+  hotelmedia update --force-connect
+                                همان، حتی با تغییرات ذخیره‌نشده (با پشتیبان)
   hotelmedia update --no-pull   فقط مهاجرت و سرویس‌ها
   hotelmedia status             سرویس‌ها، دیسک، حافظه، سلامت
   hotelmedia doctor             عیب‌یابی و بازیابی خودکار سرویس‌ها

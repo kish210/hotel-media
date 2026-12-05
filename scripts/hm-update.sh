@@ -23,6 +23,7 @@ REMOTE_URL_DEFAULT="https://github.com/kish210/hotel-media.git"
 BRANCH="main"
 DO_RESET_ADMIN=1
 DO_CONNECT=0
+DO_FORCE_CONNECT=0
 DO_PULL=1
 LOG="/var/log/hotel-media-update.log"
 
@@ -31,6 +32,7 @@ for a in "$@"; do
     --reset-admin)     DO_RESET_ADMIN=1 ;;
     --no-reset-admin)  DO_RESET_ADMIN=0 ;;
     --connect)         DO_CONNECT=1 ;;
+    --force-connect)   DO_CONNECT=1; DO_FORCE_CONNECT=1 ;;
     --no-pull)         DO_PULL=0 ;;
     --branch=*)        BRANCH="${a#--branch=}" ;;
     --remote=*)        REMOTE_URL_DEFAULT="${a#--remote=}" ;;
@@ -43,6 +45,8 @@ hotelmedia update [گزینه‌ها]
   --no-pull          فقط مهاجرت و سرویس‌ها؛ کد را از گیت نگیر
   --branch=main      شاخهٔ مبدأ
   --connect          اگر این نصب به گیت وصل نیست، وصلش کن (فایل‌های فقط-سرور حفظ می‌شوند)
+  --force-connect    همان --connect، حتی اگر درخت کاری تغییرات ذخیره‌نشده دارد
+                     (پیش از هر کاری نسخهٔ کد پشتیبان می‌شود)
 HELP
       exit 0 ;;
   esac
@@ -138,9 +142,23 @@ if [ "$DO_PULL" -eq 1 ]; then
         #   ۲) درخت کاری به origin/<branch> می‌رود
         #   ۳) از این پس pull --ff-only ساده کار می‌کند
         if [[ -n "$(git_app status --porcelain 2>/dev/null)" ]]; then
-          bad "درخت کاری تغییرات ذخیره‌نشده دارد — اول آن‌ها را کامیت یا برگردانید"
-          git_app status --short | head -20 || true
-          exit 1
+          if [ "$DO_FORCE_CONNECT" -eq 1 ]; then
+            # این تغییرات همان فایل‌هایی هستند که با بسته‌های استقرار روی
+            # دیسک نوشته‌ایم و در origin/main هم هستند؛ ولی «احتمالاً»
+            # کافی نیست — یک نسخهٔ کامل کد کنار می‌گذاریم.
+            CONNECT_BK="$BK/code-before-connect-$STAMP.tar.gz"
+            warn "درخت کاری تغییرات دارد — با --force-connect ادامه می‌دهیم"
+            echo "  پشتیبان کد: $CONNECT_BK"
+            tar -czf "$CONNECT_BK" -C "$APP" \
+                --exclude='./public/uploads' --exclude='./storage' --exclude='./.git' . \
+              || { bad "پشتیبان کد گرفته نشد — متوقف شد"; exit 1; }
+            ok "پشتیبان کد گرفته شد"
+          else
+            bad "درخت کاری تغییرات ذخیره‌نشده دارد — اول آن‌ها را کامیت یا برگردانید"
+            git_app status --short | head -20 || true
+            echo "  اگر مطمئنید این تغییرات همان کد مخزن است:  sudo hotelmedia update --force-connect"
+            exit 1
+          fi
         fi
 
         git_app remote add origin "$REMOTE_URL_DEFAULT" 2>/dev/null || true
