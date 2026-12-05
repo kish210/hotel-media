@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+#
+# دستور کوتاه مدیریت Hotel Media — همان الگوی `samaline` برای پنل هتل.
+#
+#   hotelmedia              منوی راهنما
+#   hotelmedia update       به‌روزرسانی از گیت + مهاجرت + بازنشانی سرویس‌ها
+#   hotelmedia update --reset-admin   همین، به‌علاوهٔ رمز تازه برای مدیر کل
+#   hotelmedia status       وضعیت سرویس‌ها، دیسک، حافظه و سلامت
+#   hotelmedia doctor       عیب‌یابی و بازیابی خودکار
+#   hotelmedia logs         لاگ زنده (Ctrl+C برای خروج)
+#   hotelmedia restart      ری‌استارت همهٔ سرویس‌ها
+#   hotelmedia admin        بازنشانی رمز مدیر کل
+#   hotelmedia screens      فرمان بارگذاری برای همهٔ تابلوها
+#   hotelmedia version      نسخه و آخرین کامیت
+#
+# هنگام نصب، پیوندی از این فایل در /usr/local/bin/hotelmedia ساخته می‌شود.
+# پیوند است نه کپی، تا با هر به‌روزرسانی همین نسخهٔ تازه اجرا شود.
+#
+set -euo pipefail
+
+# مسیر واقعی خودِ فایل، نه پیوند؛ وگرنه APP_DIR به /usr/local می‌افتاد.
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+APP_DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+ENV_FILE="$APP_DIR/.env"
+APP_URL_DEFAULT="http://127.0.0.1"
+
+# همهٔ کارها root می‌خواهند؛ به‌جای خطا دادن، خودش بالا می‌رود.
+if [ "$(id -u)" -ne 0 ]; then
+  exec sudo bash "$SELF" "$@"
+fi
+
+c_cyan='\033[36m'; c_green='\033[32m'; c_red='\033[31m'; c_yellow='\033[33m'; c_off='\033[0m'
+ok()   { printf "${c_green}✓ %s${c_off}\n" "$*"; }
+warn() { printf "${c_yellow}! %s${c_off}\n" "$*"; }
+bad()  { printf "${c_red}✗ %s${c_off}\n" "$*"; }
+head2(){ printf "\n${c_cyan}==> %s${c_off}\n" "$*"; }
+
+# ── سرویس‌ها ────────────────────────────────────────────────────────
+# نسخهٔ PHP از یونیت‌های نصب‌شده پیدا می‌شود، نه از عدد ثابت: سرورهای
+# هتل ۸.۳ و ۸.۵ هر دو دیده شده‌اند.
+php_unit() {
+  local u
+  u=$(systemctl list-unit-files --type=service --no-legend 2>/dev/null \
+      | awk '{print $1}' | grep -E '^php[0-9]+\.[0-9]+-fpm\.service$' | sort -V | tail -1)
+  echo "${u:-php8.3-fpm.service}"
+}
+PHP_UNIT="$(php_unit)"
+
+SERVICES=(nginx "$PHP_UNIT" mariadb hotel-media-ws)
+
+svc_state() { systemctl is-active "$1" 2>/dev/null || echo unknown; }
+
+# ── سلامت ───────────────────────────────────────────────────────────
+health_url() {
+  local url
+  url="$(grep -E '^APP_URL=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+  url="${url:-$APP_URL_DEFAULT}"
+  printf '%s/login' "${url%/}"
+}
+
+check_health() {
+  local url code
+  url="$(health_url)"
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$url" 2>/dev/null || true)"
+  code="${code:-000}"
+  if [ "$code" = "200" ]; then
+    ok "سلامت: $url → $code"
+    return 0
+  fi
+  bad "سلامت: $url → $code"
+  return 1
+}
+
+usage() {
+  cat <<USAGE
+
+مدیریت Hotel Media — $APP_DIR
+
+  hotelmedia                    همین راهنما
+  hotelmedia update             به‌روزرسانی از گیت + مهاجرت + بازنشانی سرویس‌ها
+  hotelmedia update --no-reset-admin
+                                همین، بی‌دست‌زدن به رمز مدیر کل
+  hotelmedia update --connect   وصل‌کردن یک‌بارهٔ نصب به مخزن گیت
+  hotelmedia update --no-pull   فقط مهاجرت و سرویس‌ها
+  hotelmedia status             سرویس‌ها، دیسک، حافظه، سلامت
+  hotelmedia doctor             عیب‌یابی و بازیابی خودکار سرویس‌ها
+  hotelmedia logs               لاگ زنده
+  hotelmedia restart            ری‌استارت همهٔ سرویس‌ها
+  hotelmedia start|stop         روشن/خاموش کردن سرویس‌ها
+  hotelmedia admin              بازنشانی رمز مدیر کل
+  hotelmedia screens            فرمان بارگذاری برای همهٔ تابلوها
+  hotelmedia version            نسخه، کامیت و نسخهٔ رابط
+
+USAGE
+}
+
+# ── بازنشانی و بازیابی سرویس‌ها ─────────────────────────────────────
+restart_services() {
+  local failed=0 s
+  for s in "${SERVICES[@]}"; do
+    if systemctl list-unit-files --no-legend 2>/dev/null | grep -q "^${s%.service}"; then
+      if systemctl restart "$s" >/dev/null 2>&1; then
+        ok "$s"
+      else
+        bad "$s"
+        failed=1
+      fi
+    fi
+  done
+  return $failed
+}
+
+do_status() {
+  head2 "سرویس‌ها"
+  local s st
+  for s in "${SERVICES[@]}"; do
+    st="$(svc_state "$s")"
+    if [ "$st" = "active" ]; then ok "$s: $st"; else bad "$s: $st"; fi
+  done
+
+  head2 "منابع"
+  df -h "$APP_DIR" | awk 'NR==2 {printf "  دیسک: %s خالی از %s (%s مصرف)\n", $4, $2, $5}'
+  free -h | awk '/^Mem:/ {printf "  حافظه: %s آزاد از %s\n", $7, $2}'
+  awk '{printf "  بار پردازنده: %s\n", $1}' /proc/loadavg
+
+  head2 "سلامت"
+  check_health || true
+
+  head2 "نسخه"
+  printf "  برنامه: %s\n" "$(cat "$APP_DIR/VERSION" 2>/dev/null || echo '؟')"
+  printf "  رابط:   %s\n" "$(cat "$APP_DIR/public/assets/vendor/sama-design-system/VERSION" 2>/dev/null || echo '؟')"
+  printf "  کامیت:  %s\n" "$(git -C "$APP_DIR" log --oneline -1 2>/dev/null || echo '—')"
+}
+
+do_doctor() {
+  head2 "عیب‌یابی"
+  local broken=0 s st
+  for s in "${SERVICES[@]}"; do
+    st="$(svc_state "$s")"
+    if [ "$st" != "active" ]; then
+      bad "$s: $st — تلاش برای راه‌اندازی"
+      systemctl restart "$s" >/dev/null 2>&1 || true
+      sleep 2
+      st="$(svc_state "$s")"
+      [ "$st" = "active" ] && ok "$s بالا آمد" || { bad "$s بالا نیامد"; broken=1; }
+    fi
+  done
+
+  head2 "دیسک و حافظه"
+  local used
+  used=$(df --output=pcent "$APP_DIR" | tail -1 | tr -dc '0-9')
+  if [ "${used:-0}" -ge 90 ]; then bad "دیسک ${used}٪ پر است"; broken=1; else ok "دیسک ${used}٪"; fi
+
+  head2 "سلامت وب"
+  if ! check_health; then
+    warn "وب پاسخ نداد — PHP-FPM و nginx را دوباره راه‌اندازی می‌کنم"
+    systemctl restart "$PHP_UNIT" nginx >/dev/null 2>&1 || true
+    sleep 2
+    check_health && ok "بازیابی شد" || { bad "هنوز پاسخ نمی‌دهد"; broken=1; }
+  fi
+
+  head2 "نتیجه"
+  if [ "$broken" -eq 0 ]; then ok "همه‌چیز سالم است"; else bad "موارد بالا نیاز به بررسی دستی دارند"; fi
+}
+
+do_admin() {
+  head2 "بازنشانی رمز مدیر کل"
+  local email="${1:-}"
+  if [ -n "$email" ]; then
+    sudo -u www-data php "$APP_DIR/artisan" user:reset-password "$email"
+  else
+    sudo -u www-data php "$APP_DIR/artisan" user:reset-password --super
+  fi
+}
+
+do_screens() {
+  head2 "فرمان بارگذاری برای تابلوها"
+  sudo -u www-data php "$APP_DIR/artisan" screens:refresh
+}
+
+do_update() {
+  # پرچم‌ها دست‌نخورده به اسکریپت اصلی می‌روند؛ آن‌جا اعتبارسنجی می‌شوند.
+  exec bash "$APP_DIR/scripts/hm-update.sh" "$@"
+}
+
+case "${1:-help}" in
+  help|-h|--help|"")  usage ;;
+  update)             shift; do_update "$@" ;;
+  status)             do_status ;;
+  doctor)             do_doctor ;;
+  logs)               exec journalctl -u hotel-media-ws -f ;;
+  restart)
+    head2 "ری‌استارت سرویس‌ها"
+    restart_services || warn "بعضی سرویس‌ها بالا نیامدند"
+    sleep 1
+    check_health || true
+    ;;
+  start)
+    for s in "${SERVICES[@]}"; do systemctl start "$s" >/dev/null 2>&1 || true; done
+    sleep 2; check_health || true
+    ;;
+  stop)
+    for s in "${SERVICES[@]}"; do systemctl stop "$s" >/dev/null 2>&1 || true; done
+    warn "سرویس‌ها خاموش شدند؛ پنل و پخش قطع است."
+    ;;
+  admin)              shift; do_admin "${1:-}" ;;
+  screens)            do_screens ;;
+  version)
+    printf "برنامه: %s\n" "$(cat "$APP_DIR/VERSION" 2>/dev/null || echo '؟')"
+    printf "رابط:   %s\n" "$(cat "$APP_DIR/public/assets/vendor/sama-design-system/VERSION" 2>/dev/null || echo '؟')"
+    printf "کامیت:  %s\n" "$(git -C "$APP_DIR" log --oneline -1 2>/dev/null || echo '—')"
+    ;;
+  *)
+    bad "دستور ناشناخته: $1"
+    usage
+    exit 1
+    ;;
+esac

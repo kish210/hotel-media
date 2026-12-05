@@ -545,6 +545,17 @@ visudo -cf /etc/sudoers.d/hotel-media-driver >/dev/null || { rm -f /etc/sudoers.
 install -d -o www-data -g www-data "$APP_DIR/storage/drivers"
 ok "ابزار نصب درایور آماده شد"
 
+# ── فرمان مدیریت `hotelmedia` ─────────────────────────────────────
+# پیوند، نه کپی: `hotelmedia update` خودش فایل‌های مخزن را عوض می‌کند و
+# باید نسخهٔ تازهٔ همین اسکریپت اجرا شود، نه کپیِ روز نصب.
+if [ -f "$APP_DIR/scripts/hotelmedia" ]; then
+    chmod 755 "$APP_DIR/scripts/hotelmedia" "$APP_DIR/scripts/hm-update.sh" 2>/dev/null || true
+    ln -sfn "$APP_DIR/scripts/hotelmedia" /usr/local/bin/hotelmedia
+    # نام کوتاه؛ روی سرورهای هتل معمولا تایپ با SSH کند است.
+    ln -sfn /usr/local/bin/hotelmedia /usr/local/bin/hm
+    ok "فرمان hotelmedia آماده شد  (hotelmedia update)"
+fi
+
 # کارهای زمان‌بندی‌شده
 chmod 755 "$APP_DIR/scripts/cron-run.sh" 2>/dev/null || true
 

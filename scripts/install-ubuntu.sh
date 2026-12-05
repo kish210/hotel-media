@@ -587,8 +587,13 @@ fi
 # ── ۹) کنسول مدیریت ────────────────────────────────────────────
 c_info "نصب کنسول مدیریت"
 if [ -f "$APP_DIR/scripts/hotel-media-console.sh" ]; then
-    install -m755 -o root -g root "$APP_DIR/scripts/hotel-media-console.sh" /usr/local/bin/hotel-media
-    ln -sf /usr/local/bin/hotel-media /usr/local/bin/hm
+    # پیوند، نه کپی. `hotelmedia update` فایل‌های مخزن را عوض می‌کند؛
+    # کپیِ ثابت در /usr/local/bin بی‌صدا عقب می‌ماند — همان چیزی که روی
+    # سرور اول افتاد و کنسول نصب‌شده با مخزن فرق پیدا کرد.
+    chmod 755 "$APP_DIR/scripts/hotel-media-console.sh" "$APP_DIR/scripts/hotelmedia" "$APP_DIR/scripts/hm-update.sh" 2>/dev/null || true
+    ln -sfn "$APP_DIR/scripts/hotel-media-console.sh" /usr/local/bin/hotel-media
+    ln -sfn "$APP_DIR/scripts/hotelmedia"            /usr/local/bin/hotelmedia
+    ln -sfn /usr/local/bin/hotel-media               /usr/local/bin/hm
 
     # ‏whiptail در نصب پایهٔ اوبونتو هست، ولی نصب minimal ممکن است
     # نداشته باشد و منوی گرافیکی بی آن اجرا نمی‌شود (متنی کار می‌کند).

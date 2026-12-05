@@ -363,6 +363,61 @@ match ($command) {
         echo "User created: $email\n";
     })(),
 
+    /* بازنشانی رمز — راه نجات وقتی کسی به پنل دسترسی ندارد.
+       چرا لازم است: تا امروز اگر رمز مدیر کل گم می‌شد، تنها راه
+       دست‌زدن مستقیم به جدول users در MariaDB بود — که از روی
+       سرور هتل و بدون دانش SQL ممکن نیست.
+         php artisan user:reset-password ali@example.com
+         php artisan user:reset-password --super          (اولین مدیر کل)
+         php artisan user:reset-password ali@... --password=NewPass123
+       اگر رمز داده نشود، یک رمز تصادفی خوانا ساخته و چاپ می‌شود. */
+    'user:reset-password' => (function() use ($argv) {
+        $db      = \App\Core\Database::getInstance();
+        $email   = '';
+        $pwd     = '';
+        $bySuper = false;
+
+        foreach (array_slice($argv, 2) as $a) {
+            if ($a === '--super') { $bySuper = true; continue; }
+            if (str_starts_with($a, '--password=')) { $pwd = substr($a, 11); continue; }
+            if (!str_starts_with($a, '-') && $email === '') $email = $a;
+        }
+
+        if ($bySuper || $email === '') {
+            $u = $db->row("SELECT id, name, email, role FROM users
+                            WHERE role = 'super_admin' AND is_active = 1
+                            ORDER BY id LIMIT 1");
+        } else {
+            $u = $db->row('SELECT id, name, email, role FROM users WHERE email = ? LIMIT 1', [$email]);
+        }
+
+        if (!$u) {
+            echo "کاربر پیدا نشد" . ($email !== '' ? ": $email" : " — هیچ مدیر کل فعالی نیست") . "\n";
+            exit(1);
+        }
+
+        /* الفبای بدون حروف و ارقام گیج‌کننده (0/O، 1/l/I) — این رمز
+           ممکن است روی تلفن خوانده شود. */
+        if ($pwd === '') {
+            $abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+            $pwd = '';
+            for ($i = 0; $i < 16; $i++) {
+                $pwd .= $abc[random_int(0, strlen($abc) - 1)];
+                if ($i === 3 || $i === 7 || $i === 11) $pwd .= '-';
+            }
+        }
+
+        $db->update('users', [
+            'password'  => password_hash($pwd, PASSWORD_BCRYPT, ['cost' => 12]),
+            'is_active' => 1,
+        ], ['id' => (int)$u['id']]);
+
+        echo "رمز بازنشانی شد\n";
+        echo "  کاربر: {$u['name']} <{$u['email']}> ({$u['role']})\n";
+        echo "  رمز تازه: $pwd\n";
+        echo "  همین حالا یادداشتش کنید — دیگر نمایش داده نمی‌شود.\n";
+    })(),
+
     'key:generate' => (function() {
         $key = 'base64:' . base64_encode(random_bytes(32));
         echo "APP_KEY=$key\n";
@@ -820,6 +875,7 @@ match ($command) {
             'db:migrate'      => 'Run database migrations',
             'db:seed'         => 'Seed database with sample data',
             'user:create'     => 'Create a new user [name email password role]',
+            'user:reset-password' => 'Reset a user password (no arg = first super admin) [email|--super] [--password=]',
             'key:generate'    => 'Generate APP_KEY for .env',
             'monitor:screens' => 'Check screen online status & send alerts',
             'screens:refresh' => 'Queue a reload for every screen (or one id) after a player deploy',
