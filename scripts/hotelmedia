@@ -3,8 +3,8 @@
 # دستور کوتاه مدیریت Hotel Media — همان الگوی `samaline` برای پنل هتل.
 #
 #   hotelmedia              منوی راهنما
-#   hotelmedia update       به‌روزرسانی از گیت + مهاجرت + بازنشانی سرویس‌ها
-#   hotelmedia update --reset-admin   همین، به‌علاوهٔ رمز تازه برای مدیر کل
+#   hotelmedia update       به‌روزرسانی از گیت + مهاجرت + بازنشانی رمز مدیر + بازیابی سرویس‌ها
+#   hotelmedia update --no-reset-admin   همین، بی‌دست‌زدن به رمز مدیر
 #   hotelmedia status       وضعیت سرویس‌ها، دیسک، حافظه و سلامت
 #   hotelmedia doctor       عیب‌یابی و بازیابی خودکار
 #   hotelmedia logs         لاگ زنده (Ctrl+C برای خروج)
