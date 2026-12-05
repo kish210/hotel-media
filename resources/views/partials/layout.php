@@ -51,6 +51,7 @@ $__migrated = [
     '/admin/screens',
     '/admin/playlists',
     '/admin/schedules',
+    '/admin/zones',
 ];
 $__isLegacy = true;
 foreach ($__migrated as $__migratedPath) {

@@ -579,6 +579,63 @@ body {
 .hm-pl-actions { display: flex; gap: 6px; margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .hm-pl-actions .btn:first-child { flex: 1; }
 
+/* ── ۶ب) کارت محل (Zone) ──────────────────────────────────────────── */
+.hm-zone-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: var(--space-4);
+}
+.hm-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elev-1);
+  transition: border-color var(--dur-apple-fast) var(--ease-apple);
+}
+.hm-zone:hover { border-color: var(--brand-300); }
+.hm-zone-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.hm-zone-name {
+  font-size: var(--text-md);
+  font-weight: var(--fw-bold);
+  color: var(--text-strong);
+}
+.hm-zone-kind {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  margin-block-start: 2px;
+}
+.hm-zone-stats {
+  display: flex;
+  gap: var(--space-4);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+.hm-zone-stats > div {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.hm-zone-stats b {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: var(--fw-bold);
+  color: var(--text-strong);
+}
+.hm-zone-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-block-start: auto;
+}
+
 /* ── ۷) هشدار ─────────────────────────────────────────────────────── */
 .hm-alert {
   display: flex;
@@ -595,6 +652,12 @@ body {
 .hm-alert .t { flex: 1; min-width: 0; }
 .hm-alert strong { display: block; margin-bottom: 2px; }
 .hm-alert-list { margin-block-start: var(--space-2); }
+.hm-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: var(--space-2);
+}
 
 /* ── ۷ب) فرم، جدول کنش و مودال ────────────────────────────────────── */
 .hm-form {
@@ -606,6 +669,7 @@ body {
 .hm-form-actions {
   display: flex;
   gap: var(--space-3);
+  justify-content: flex-end;
   padding-block-start: var(--space-2);
 }
 .hm-grid-2 {
@@ -621,6 +685,7 @@ body {
   max-height: 90vh;
   overflow-y: auto;
 }
+.hm-modal-sm { max-width: 480px; }
 .hm-panel--flush { padding: 0; overflow: hidden; }
 .hm-row-actions {
   display: flex;

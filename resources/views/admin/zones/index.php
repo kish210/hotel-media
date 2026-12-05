@@ -1,279 +1,305 @@
-<?php $title = $title ?? 'محل‌ها و Zone'; ?>
-<?php include VIEWS_PATH . '/partials/layout.php'; ?>
+<?php
+/**
+ * محل‌های هتل (Zone).
+ *
+ * بازطراحی v1.6.0: کارت توکن‌محور، اعداد فارسی، مودال با تلهٔ فوکوس،
+ * حذف با دیالوگ نام‌دار و toast به‌جای alert. منطق API دست‌نخورده است.
+ *
+ * @var array $zones
+ * @var array $unassigned
+ * @var array $playlists
+ * @var array $kinds
+ */
+$title = $title ?? 'محل‌ها و Zone';
+include VIEWS_PATH . '/partials/layout.php';
 
-<style>
-.zgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; }
-.zcard { background:#16161f; border:1px solid rgba(255,255,255,.07); border-radius:14px; padding:15px; }
-.zcard:hover { border-color:rgba(56,189,248,.35); }
-.zhead { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
-.zname { font-size:14px; font-weight:700; color:#e2e8f0; }
-.zkind { font-size:11px; color:#64748b; margin-top:2px; }
-.zstat { display:flex; gap:14px; margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,.06); }
-.zstat > div { font-size:11px; color:#64748b; }
-.zstat b { display:block; font-size:17px; color:#e2e8f0; font-weight:700; }
-.zbtns { display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
-.zbtn  { padding:5px 10px; border-radius:7px; font-size:11px; cursor:pointer; font-family:inherit;
-         background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); color:#cbd5e1; }
-.zbtn:hover { background:rgba(255,255,255,.09); }
-.zbtn-p { background:rgba(56,189,248,.12); border-color:rgba(56,189,248,.3); color:#7dd3fc; }
-.zbtn-d { background:rgba(248,113,113,.1); border-color:rgba(248,113,113,.25); color:#fca5a5; }
-.zpill { font-size:10px; padding:2px 7px; border-radius:20px; background:rgba(255,255,255,.06); color:#94a3b8; }
-.zempty { text-align:center; padding:50px 20px; color:#475569; }
-</style>
-
-<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+$num = static fn($n) => function_exists('persianNumber') ? persianNumber((int)$n) : (string)(int)$n;
+$online = 0;
+foreach ($zones as $z) { $online += (int)($z['online_count'] ?? 0); }
+?>
+<div class="hm-page-h">
   <div>
-    <h2 style="font-size:17px;font-weight:700;color:#fff;margin:0;">محل‌ها و Zone</h2>
-    <p style="font-size:12px;color:#64748b;margin:4px 0 0;">
-      هر محل در هتل یک Zone است. پلی‌لیست را می‌شود یک‌جا روی کل محل منتشر کرد،
-      نه تک‌تک صفحه‌ها.
+    <h1>محل‌ها و Zone</h1>
+    <p>
+      <?= e($num(count($zones))) ?> محل · هر محل در هتل یک Zone است، پس پلی‌لیست را می‌شود
+      یک‌جا روی کل محل منتشر کرد، نه تک‌تک صفحه‌ها.
     </p>
   </div>
-  <button class="zbtn zbtn-p" style="padding:8px 14px;font-size:12px;" onclick="openZone()">
-    <i class="fas fa-plus"></i> محل جدید
-  </button>
+  <div class="acts">
+    <button type="button" class="btn btn-primary" data-modal-open="#zoneModal"><i class="fas fa-plus"></i> محل جدید</button>
+  </div>
 </div>
 
 <?php if (!empty($unassigned)): ?>
-<?php /* صفحه‌ی بی‌محل در عمل از انتشار روی Zone جا می‌ماند و کسی
-         نمی‌فهمد چرا — پس همان‌جا که Zone مدیریت می‌شود هشدار می‌دهیم. */ ?>
-<div style="background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.22);border-radius:12px;padding:12px 14px;margin-bottom:16px;">
-  <div style="font-size:12px;color:#fbbf24;font-weight:600;margin-bottom:7px;">
-    <i class="fas fa-circle-exclamation"></i>
-    <?= count($unassigned) ?> صفحه هنوز به هیچ محلی وصل نیست
-  </div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;">
-    <?php foreach ($unassigned as $u): ?>
-    <a href="/admin/screens/<?= (int)$u['id'] ?>" class="zpill" style="text-decoration:none;">
-      <?= e($u['name']) ?>
-    </a>
-    <?php endforeach; ?>
-  </div>
-  <div style="font-size:11px;color:#64748b;margin-top:8px;">
-    انتشار روی Zone به این صفحه‌ها نمی‌رسد تا محلشان تعیین شود.
+<?php /* صفحهٔ بی‌محل از انتشار روی Zone جا می‌ماند و کسی نمی‌فهمد چرا — پس همان‌جا که Zone مدیریت می‌شود هشدار می‌دهیم. */ ?>
+<div class="hm-alert warn" role="alert">
+  <i class="fas fa-circle-exclamation"></i>
+  <div class="t">
+    <strong><?= e($num(count($unassigned))) ?> صفحه هنوز به هیچ محلی وصل نیست</strong>
+    <div class="hm-tag-row">
+      <?php foreach ($unassigned as $u): ?>
+      <a class="hm-tag" href="/admin/screens/<?= (int)$u['id'] ?>"><?= e($u['name']) ?></a>
+      <?php endforeach; ?>
+    </div>
+    <div class="hm-sub">انتشار روی Zone به این صفحه‌ها نمی‌رسد تا محلشان تعیین شود.</div>
   </div>
 </div>
 <?php endif; ?>
 
 <?php if (empty($zones)): ?>
-<div class="zempty">
-  <i class="fas fa-location-dot" style="font-size:34px;opacity:.3;"></i>
-  <div style="margin-top:12px;font-size:13px;">هنوز محلی ثبت نشده است</div>
-  <div style="font-size:12px;margin-top:6px;">لابی، رستوران، استخر، آسانسور… هر جایی که صفحه دارد.</div>
-</div>
+  <?php
+  $empty = [
+    'icon'  => 'fa-location-dot',
+    'title' => 'هنوز محلی ثبت نشده است',
+    'text'  => 'لابی، رستوران، استخر، آسانسور… هر جایی که صفحه دارد یک محل است. با ساخت محل، انتشار روی گروهی از صفحه‌ها ممکن می‌شود.',
+    'cta'   => ['href' => '#zoneModal', 'label' => 'ساخت اولین محل', 'attrs' => 'data-modal-open="#zoneModal"'],
+  ];
+  include VIEWS_PATH . '/partials/ui/empty.php';
+  ?>
 <?php else: ?>
-<div class="zgrid">
-  <?php foreach ($zones as $z): ?>
-  <div class="zcard">
-    <div class="zhead">
+<div class="hm-zone-grid">
+  <?php foreach ($zones as $z):
+    $active  = (int)($z['is_active'] ?? 1) === 1;
+    $onCount = (int)($z['online_count'] ?? 0);
+  ?>
+  <article class="hm-zone">
+    <div class="hm-zone-head">
       <div>
-        <div class="zname"><?= e($z['name']) ?></div>
-        <div class="zkind">
-          <?= e($kinds[$z["kind"]] ?? $z["kind"]) ?>
-          <?= $z['floor'] ? ' · طبقهٔ ' . e($z['floor']) : '' ?>
+        <div class="hm-zone-name"><?= e($z['name']) ?></div>
+        <div class="hm-zone-kind">
+          <?= e($kinds[$z['kind']] ?? $z['kind']) ?><?= $z['floor'] ? ' · طبقهٔ ' . e($z['floor']) : '' ?>
         </div>
       </div>
-      <?php if (!$z['is_active']): ?><span class="zpill">غیرفعال</span><?php endif; ?>
+      <?php if (!$active): ?><span class="hm-badge is-off">غیرفعال</span><?php endif; ?>
     </div>
 
-    <div class="zstat">
-      <div><b><?= (int)$z['screen_count'] ?></b> صفحه</div>
-      <div><b style="color:<?= (int)$z['online_count'] ? '#4ade80' : '#64748b' ?>;"><?= (int)$z['online_count'] ?></b> روشن</div>
-      <div><b><?= (int)$z['schedule_count'] ?></b> برنامه</div>
+    <div class="hm-zone-stats">
+      <div><b><?= e($num($z['screen_count'])) ?></b> صفحه</div>
+      <div><b><?= e($num($onCount)) ?></b> روشن</div>
+      <div><b><?= e($num($z['schedule_count'])) ?></b> برنامه</div>
     </div>
 
-    <div class="zbtns">
-      <button class="zbtn zbtn-p" onclick="publishTo(<?= (int)$z['id'] ?>, '<?= e(addslashes($z['name'])) ?>')">
+    <div class="hm-zone-actions">
+      <button type="button" class="btn btn-secondary btn-sm"
+              data-zone-publish="<?= (int)$z['id'] ?>" data-zone-name="<?= e($z['name']) ?>">
         <i class="fas fa-paper-plane"></i> انتشار پلی‌لیست
       </button>
-      <button class="zbtn" onclick='openZone(<?= json_encode($z, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
-        <i class="fas fa-pen"></i>
-      </button>
-      <button class="zbtn zbtn-d" onclick="delZone(<?= (int)$z['id'] ?>, <?= (int)$z['screen_count'] ?>)">
-        <i class="fas fa-trash"></i>
-      </button>
+      <button type="button" class="btn btn-ghost btn-sm"
+              data-zone-edit="<?= e(json_encode($z, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"
+              aria-label="ویرایش محل"><i class="fas fa-pen"></i></button>
+      <button type="button" class="btn btn-danger btn-sm"
+              data-zone-delete="<?= (int)$z['id'] ?>"
+              data-zone-screens="<?= (int)$z['screen_count'] ?>"
+              data-zone-name="<?= e($z['name']) ?>"
+              aria-label="حذف محل"><i class="fas fa-trash"></i></button>
     </div>
-  </div>
+  </article>
   <?php endforeach; ?>
 </div>
 <?php endif; ?>
 
 <!-- ── ساخت/ویرایش محل ──────────────────────────────────────────── -->
-<div class="modal-overlay hidden" id="zoneModal">
-  <div class="modal" style="max-width:520px;">
+<div id="zoneModal" class="modal-overlay hidden" data-modal="zoneModal" role="dialog" aria-modal="true" aria-labelledby="zoneModalTitle">
+  <div class="modal hm-modal hm-modal-sm">
     <div class="modal-head">
       <h3 id="zoneModalTitle">محل جدید</h3>
-      <button class="btn-ghost text-xs px-2" onclick="closeZone()"><i class="fas fa-times"></i></button>
+      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="بستن">&times;</button>
     </div>
-    <div style="display:grid;gap:10px;">
+    <div class="hm-form">
       <input type="hidden" id="z_id">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div>
-          <label class="form-label">نام محل *</label>
-          <input class="form-input" id="z_name" placeholder="لابی اصلی">
+      <div class="hm-grid-2">
+        <div class="field">
+          <label class="label" for="z_name">نام محل <span class="req">*</span></label>
+          <input class="input" id="z_name" placeholder="لابی اصلی">
         </div>
-        <div>
-          <label class="form-label">نوع</label>
-          <select class="form-input" id="z_kind">
+        <div class="field">
+          <label class="label" for="z_kind">نوع</label>
+          <select class="select" id="z_kind">
             <?php foreach ($kinds as $k => $fa): ?>
-            <option value="<?= $k ?>"><?= $fa ?></option>
+            <option value="<?= e($k) ?>"><?= e($fa) ?></option>
             <?php endforeach; ?>
           </select>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div>
-          <label class="form-label">طبقه</label>
-          <input class="form-input" id="z_floor" placeholder="۱">
+      <div class="hm-grid-2">
+        <div class="field">
+          <label class="label" for="z_floor">طبقه</label>
+          <input class="input" id="z_floor" placeholder="۱">
         </div>
-        <div>
-          <label class="form-label">ترتیب نمایش</label>
-          <input class="form-input" id="z_sort" type="number" value="0">
+        <div class="field">
+          <label class="label" for="z_sort">ترتیب نمایش</label>
+          <input class="input" id="z_sort" type="number" value="0">
         </div>
       </div>
-      <div>
-        <label class="form-label">توضیح</label>
-        <input class="form-input" id="z_desc" placeholder="اختیاری">
+      <div class="field">
+        <label class="label" for="z_desc">توضیح</label>
+        <input class="input" id="z_desc" placeholder="اختیاری">
       </div>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
-      <button class="btn-ghost text-sm" onclick="closeZone()">انصراف</button>
-      <button class="btn-primary text-sm" id="z_save" onclick="saveZone()">ذخیره</button>
+      <div class="hm-form-actions">
+        <button type="button" class="btn btn-ghost" data-modal-close>انصراف</button>
+        <button type="button" class="btn btn-primary" id="z_save">ذخیره</button>
+      </div>
     </div>
   </div>
 </div>
 
 <!-- ── انتشار پلی‌لیست روی محل ───────────────────────────────────── -->
-<div class="modal-overlay hidden" id="pubModal">
-  <div class="modal" style="max-width:480px;">
+<div id="pubModal" class="modal-overlay hidden" data-modal="pubModal" role="dialog" aria-modal="true" aria-labelledby="pubModalTitle">
+  <div class="modal hm-modal hm-modal-sm">
     <div class="modal-head">
-      <h3>انتشار روی <span id="pubZoneName"></span></h3>
-      <button class="btn-ghost text-xs px-2" onclick="closePub()"><i class="fas fa-times"></i></button>
+      <h3 id="pubModalTitle">انتشار روی <span id="pubZoneName"></span></h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="بستن">&times;</button>
     </div>
-    <div style="display:grid;gap:10px;">
+    <div class="hm-form">
       <input type="hidden" id="p_zone">
-      <div>
-        <label class="form-label">پلی‌لیست *</label>
-        <select class="form-input" id="p_playlist">
+      <div class="field">
+        <label class="label" for="p_playlist">پلی‌لیست <span class="req">*</span></label>
+        <select class="select" id="p_playlist">
           <option value="">— انتخاب کنید —</option>
           <?php foreach ($playlists as $pl): ?>
           <option value="<?= (int)$pl['id'] ?>"><?= e($pl['name']) ?></option>
           <?php endforeach; ?>
         </select>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;">
-        <div>
-          <label class="form-label">از ساعت</label>
-          <input class="form-input" id="p_from" type="time">
+      <div class="hm-grid-2">
+        <div class="field">
+          <label class="label" for="p_from">از ساعت</label>
+          <input class="input" id="p_from" type="time">
         </div>
-        <div>
-          <label class="form-label">تا ساعت</label>
-          <input class="form-input" id="p_to" type="time">
+        <div class="field">
+          <label class="label" for="p_to">تا ساعت</label>
+          <input class="input" id="p_to" type="time">
         </div>
       </div>
-      <p style="font-size:11px;color:#64748b;margin-top:12px;line-height:1.7;">
-        ساعت را خالی بگذارید تا تمام شبانه‌روز پخش شود.
-        این برنامه روی همهٔ صفحه‌های این محل اعمال می‌شود، ولی پلی‌لیستی که
-        روی یک صفحهٔ خاص دستی انتخاب شده را کنار نمی‌زند.
+      <p class="hint">
+        ساعت را خالی بگذارید تا تمام شبانه‌روز پخش شود. این برنامه روی همهٔ صفحه‌های این محل
+        اعمال می‌شود، ولی پلی‌لیستی که روی یک صفحهٔ خاص دستی انتخاب شده را کنار نمی‌زند.
       </p>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
-      <button class="btn-ghost text-sm" onclick="closePub()">انصراف</button>
-      <button class="btn-primary text-sm" id="p_save" onclick="savePub()">انتشار</button>
+      <div class="hm-form-actions">
+        <button type="button" class="btn btn-ghost" data-modal-close>انصراف</button>
+        <button type="button" class="btn btn-primary" id="p_save">انتشار</button>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
-function hdr() {
-  return { 'Content-Type':'application/json',
-           'X-CSRF-Token': document.querySelector('meta[name=csrf-token]')?.content || '' };
-}
-function jfetch(url, method, body) {
-  return fetch(url, { method, headers: hdr(), body: body ? JSON.stringify(body) : null })
-    .then(r => r.json()).catch(() => ({ success:false, message:'ارتباط با سرور برقرار نشد' }));
-}
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
 
-// ── محل ────────────────────────────────────────────────────────────
-function openZone(z) {
-  document.getElementById('zoneModalTitle').textContent = z ? 'ویرایش محل' : 'محل جدید';
-  document.getElementById('z_id').value    = z ? z.id : '';
-  document.getElementById('z_name').value  = z ? (z.name || '') : '';
-  document.getElementById('z_kind').value  = z ? (z.kind || 'other') : 'lobby';
-  document.getElementById('z_floor').value = z ? (z.floor || '') : '';
-  document.getElementById('z_sort').value  = z ? (z.sort_order || 0) : 0;
-  document.getElementById('z_desc').value  = z ? (z.description || '') : '';
-  document.getElementById('zoneModal').classList.remove("hidden");
-}
-function closeZone() { document.getElementById('zoneModal').classList.add("hidden"); }
+  /* ── محل ────────────────────────────────────────────────────────── */
+  function openZone(z) {
+    $('zoneModalTitle').textContent = z ? 'ویرایش محل' : 'محل جدید';
+    $('z_id').value    = z ? z.id : '';
+    $('z_name').value  = z ? (z.name || '') : '';
+    $('z_kind').value  = z ? (z.kind || 'other') : 'lobby';
+    $('z_floor').value = z ? (z.floor || '') : '';
+    $('z_sort').value  = z ? (z.sort_order || 0) : 0;
+    $('z_desc').value  = z ? (z.description || '') : '';
+    HM.modal.open('#zoneModal');
+  }
 
-function saveZone() {
-  const id   = document.getElementById('z_id').value;
-  const name = document.getElementById('z_name').value.trim();
-  if (!name) { alert('نام محل الزامی است'); return; }
+  function saveZone() {
+    var id   = $('z_id').value;
+    var name = $('z_name').value.trim();
+    if (!name) { HM.toast('warning', 'نام محل الزامی است.'); $('z_name').focus(); return; }
 
-  const body = {
-    name:        name,
-    kind:        document.getElementById('z_kind').value,
-    floor:       document.getElementById('z_floor').value.trim(),
-    sort_order:  parseInt(document.getElementById('z_sort').value || '0', 10),
-    description: document.getElementById('z_desc').value.trim(),
-  };
+    var body = {
+      name:        name,
+      kind:        $('z_kind').value,
+      floor:       $('z_floor').value.trim(),
+      sort_order:  parseInt($('z_sort').value || '0', 10),
+      description: $('z_desc').value.trim()
+    };
 
-  const btn = document.getElementById('z_save');
-  btn.disabled = true;
-  jfetch(id ? '/api/v1/venues/' + id : '/api/v1/venues', id ? 'PUT' : 'POST', body).then(r => {
-    btn.disabled = false;
-    if (r.success) location.reload();
-    else alert(r.message || 'ذخیره نشد');
+    var btn = $('z_save');
+    btn.disabled = true;
+    HM.fetch(id ? '/api/v1/venues/' + id : '/api/v1/venues', {
+      method: id ? 'PUT' : 'POST',
+      body: body
+    }).then(function () {
+      HM.toast('success', id ? 'محل ذخیره شد.' : 'محل ساخته شد.');
+      setTimeout(function () { location.reload(); }, 500);
+    }).catch(function () {
+      btn.disabled = false;
+    });
+  }
+
+  function delZone(id, screens, name) {
+    HM.confirm({
+      title: 'حذف محل',
+      text: screens > 0
+        ? 'محل «' + name + '» ' + HM.fa(screens) + ' صفحه دارد. با حذف محل، آن صفحه‌ها بی‌محل می‌شوند و انتشار روی Zone به آن‌ها نمی‌رسد.'
+        : 'محل «' + name + '» حذف شود؟',
+      ok: 'حذف'
+    }).then(function (yes) {
+      if (!yes) return;
+      HM.fetch('/api/v1/venues/' + id, { method: 'DELETE' }).then(function () {
+        HM.toast('success', 'محل حذف شد.');
+        setTimeout(function () { location.reload(); }, 500);
+      }).catch(function () {});
+    });
+  }
+
+  /* ── انتشار ─────────────────────────────────────────────────────── */
+  function publishTo(id, name) {
+    $('p_zone').value = id;
+    $('pubZoneName').textContent = name;
+    HM.modal.open('#pubModal');
+  }
+
+  function savePub() {
+    var pl = $('p_playlist').value;
+    if (!pl) { HM.toast('warning', 'پلی‌لیست را انتخاب کنید.'); $('p_playlist').focus(); return; }
+
+    var btn    = $('p_save');
+    var zName  = $('pubZoneName').textContent;
+    var plName = $('p_playlist').selectedOptions[0].textContent.trim();
+
+    btn.disabled = true;
+    HM.fetch('/api/v1/schedules', {
+      method: 'POST',
+      body: {
+        /* نام اجباری است؛ نام خودکار از محل و پلی‌لیست ساخته می‌شود تا در
+           فهرست برنامه‌ها قابل‌تشخیص باشد. */
+        name:        plName + ' — ' + zName,
+        venue_id:    parseInt($('p_zone').value, 10),
+        playlist_id: parseInt(pl, 10),
+        /* ENUM ستون type مقدار recurring ندارد؛ always با معنای این فرم
+           (بدون تاریخ شروع/پایان) می‌خواند. */
+        type:        'always',
+        start_time:  $('p_from').value || null,
+        end_time:    $('p_to').value || null
+      }
+    }).then(function () {
+      HM.toast('success', 'پلی‌لیست روی محل منتشر شد.');
+      setTimeout(function () { location.reload(); }, 500);
+    }).catch(function () {
+      btn.disabled = false;
+    });
+  }
+
+  /* ── اتصال دکمه‌ها (بدون onclick درون‌خطی) ──────────────────────── */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-zone-publish],[data-zone-edit],[data-zone-delete]');
+    if (!t) return;
+    if (t.hasAttribute('data-zone-publish')) {
+      publishTo(t.getAttribute('data-zone-publish'), t.getAttribute('data-zone-name'));
+    } else if (t.hasAttribute('data-zone-edit')) {
+      openZone(JSON.parse(t.getAttribute('data-zone-edit')));
+    } else {
+      delZone(t.getAttribute('data-zone-delete'),
+              parseInt(t.getAttribute('data-zone-screens') || '0', 10),
+              t.getAttribute('data-zone-name'));
+    }
   });
-}
 
-function delZone(id, screens) {
-  const warn = screens > 0
-    ? 'این محل ' + screens + ' صفحه دارد. با حذف محل، آن صفحه‌ها بی‌محل می‌شوند و انتشار روی Zone به آن‌ها نمی‌رسد. ادامه؟'
-    : 'این محل حذف شود؟';
-  if (!confirm(warn)) return;
-  jfetch('/api/v1/venues/' + id, 'DELETE').then(r => {
-    if (r.success) location.reload();
-    else alert(r.message || 'حذف نشد');
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'z_save') saveZone();
+    if (e.target && e.target.id === 'p_save') savePub();
   });
-}
-
-// ── انتشار ─────────────────────────────────────────────────────────
-function publishTo(id, name) {
-  document.getElementById('p_zone').value = id;
-  document.getElementById('pubZoneName').textContent = name;
-  document.getElementById('pubModal').classList.remove("hidden");
-}
-function closePub() { document.getElementById('pubModal').classList.add("hidden"); }
-
-function savePub() {
-  const pl = document.getElementById('p_playlist').value;
-  if (!pl) { alert('پلی‌لیست را انتخاب کنید'); return; }
-
-  const btn   = document.getElementById('p_save');
-  const zName = document.getElementById('pubZoneName').textContent;
-  const plName = document.getElementById('p_playlist').selectedOptions[0].textContent.trim();
-
-  btn.disabled = true;
-  jfetch('/api/v1/schedules', 'POST', {
-    /* نام اجباری است (اعتبارسنجی خودِ API). نام خودکار از محل و
-       پلی‌لیست ساخته می‌شود تا در فهرست برنامه‌ها قابل‌تشخیص باشد؛
-       «برنامهٔ ۴» به کسی نمی‌گوید چه چیزی کجا پخش می‌شود. */
-    name:        plName + ' — ' + zName,
-    venue_id:    parseInt(document.getElementById('p_zone').value, 10),
-    playlist_id: parseInt(pl, 10),
-    /* ENUM ستون type مقدار recurring ندارد؛ always با معنای این فرم
-       (بدون تاریخ شروع/پایان) می‌خواند */
-    type:        'always',
-    start_time:  document.getElementById('p_from').value || null,
-    end_time:    document.getElementById('p_to').value || null,
-  }).then(r => {
-    btn.disabled = false;
-    if (r.success) location.reload();
-    else alert(r.message || 'انتشار نشد');
-  });
-}
+})();
 </script>
-</main></div></body></html>
+
+<?php include VIEWS_PATH . '/partials/layout_footer.php'; ?>
