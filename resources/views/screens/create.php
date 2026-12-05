@@ -1,145 +1,176 @@
-<?php include VIEWS_PATH . '/partials/layout.php'; ?>
-<div class="flex items-center gap-3 mb-6">
-  <a href="/admin/screens" class="btn-ghost text-sm px-3"><i class="fas fa-arrow-right text-xs"></i></a>
-  <h1 class="text-xl font-bold text-white">صفحه نمایش جدید</h1>
-</div>
-<div class="card max-w-xl">
-  <form method="POST" action="/admin/screens" class="space-y-4">
-    <?= csrf_field() ?>
-    <div><label class="form-label">نام صفحه *</label>
-    <input type="text" name="name" class="form-input" required placeholder="مثلاً: تابلوی ورودی ساختمان"></div>
+<?php
+/**
+ * ساخت صفحهٔ نمایش.
+ *
+ * بازطراحی v1.6.0: فرم تک‌ستونه با بخش‌های مشروط (IPTV / In-Flight / 3D)
+ * که با data-when-type نمایش داده می‌شوند، بدون استایل درون‌خطی.
+ *
+ * @var array $locations
+ * @var array $groups
+ * @var array $iptvMenus
+ */
+$title = $title ?? 'صفحه جدید';
+include VIEWS_PATH . '/partials/layout.php';
 
-    <div><label class="form-label">توضیحات</label>
-    <input type="text" name="description" class="form-input" placeholder="توضیح اختیاری"></div>
+$type = (string)($_GET['type'] ?? 'signage');
+$types = [
+    'signage'    => ['تابلو — محتوای دیجیتال', 'fa-tv'],
+    'iptv'       => ['IPTV — کانال زنده', 'fa-satellite-dish'],
+    'inflight'   => ['In-Flight — داخل هواپیما', 'fa-plane'],
+    'monitor_3d' => ['Monitor 3D — نمایشگر سه‌بعدی', 'fa-cube'],
+];
+if (!isset($types[$type])) $type = 'signage';
+
+/* پروازها برای بخش In-Flight — فقط وقتی لازم است خوانده می‌شوند. */
+$flights = [];
+if ($type === 'inflight') {
+    try {
+        $flights = \App\Core\Database::getInstance()->rows(
+            "SELECT id, flight_number, airline_name, origin_iata, dest_iata
+               FROM inflight_flights WHERE tenant_id=? AND is_active=1 ORDER BY flight_number",
+            [\App\Core\Auth::tenantId()]
+        ) ?: [];
+    } catch (\Throwable) {}
+}
+?>
+<div class="hm-page-h">
   <div>
-    <label class="form-label">نوع صفحه</label>
-    <select name="screen_type" class="form-input" id="screen_type_sel"
-            onchange="toggleIptvCreate(this.value)">
-      <option value="signage"    <?= ($_GET["type"]??"signage")==="signage"?"selected":"" ?>>📺 Signage — محتوای دیجیتال</option>
-      <option value="iptv"       <?= ($_GET["type"]??"")==="iptv"?"selected":"" ?>>📡 IPTV — کانال زنده</option>
-      <option value="inflight"   <?= ($_GET["type"]??"")==="inflight"?"selected":"" ?>>✈ In-Flight — داخل هواپیما</option>
-      <option value="monitor_3d" <?= ($_GET["type"]??"")==="monitor_3d"?"selected":"" ?>>⬡ Monitor 3D — نمایشگر سه‌بعدی</option>
-    </select>
+    <h1>صفحهٔ نمایش جدید</h1>
+    <p>پس از ساخت، کد فعال‌سازی نمایش داده می‌شود و دستگاه با آن به سرور وصل می‌شود.</p>
   </div>
+  <div class="acts">
+    <a class="btn btn-ghost" href="/admin/screens"><i class="fas fa-arrow-right"></i> بازگشت</a>
+  </div>
+</div>
 
-    <div class="grid grid-cols-2 gap-4">
-      <div><label class="form-label">جهت نمایش</label>
-      <select name="orientation" class="form-input">
-        <option value="landscape">افقی (Landscape)</option>
-        <option value="portrait">عمودی (Portrait)</option>
-      </select></div>
-      <div><label class="form-label">رزولوشن</label>
-      <select name="resolution" class="form-input">
-        <option value="1920x1080">1920×1080 (Full HD)</option>
-        <option value="3840x2160">3840×2160 (4K)</option>
-        <option value="1280x720">1280×720 (HD)</option>
-        <option value="1080x1920">1080×1920 (Portrait FHD)</option>
-      </select></div>
+<div class="hm-panel">
+  <form method="POST" action="/admin/screens" class="hm-form">
+    <?= csrf_field() ?>
+
+    <div class="field">
+      <label class="label" for="sc-name">نام صفحه <span class="req">*</span></label>
+      <input type="text" id="sc-name" name="name" class="input" required
+             placeholder="مثلاً: تابلوی ورودی ساختمان" autofocus>
     </div>
 
-    <div><label class="form-label">موقعیت</label>
-    <select name="location_id" class="form-input">
-      <option value="">— بدون موقعیت —</option>
-      <?php foreach ($locations ?? [] as $loc): ?>
-      <option value="<?=$loc['id']?>"><?=e($loc['name'])?></option>
-      <?php endforeach; ?>
-    </select></div>
+    <div class="field">
+      <label class="label" for="sc-desc">توضیحات</label>
+      <input type="text" id="sc-desc" name="description" class="input" placeholder="اختیاری">
+    </div>
 
-    <!-- ── IPTV: گروه + منو ───────────────────────────────────────── -->
-    <?php $createIsIptv = ($_GET['type'] ?? 'signage') === 'iptv'; ?>
-    <div id="iptv-create-section" style="<?= $createIsIptv ? '' : 'display:none;' ?>
-         background:rgba(239,68,68,.04);border:1px solid rgba(239,68,68,.15);
-         border-radius:12px;padding:14px;margin-top:4px;">
-      <div style="font-size:11px;font-weight:700;color:#f87171;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
-        <i class="fas fa-satellite-dish text-xs"></i>تنظیمات IPTV
+    <div class="hm-grid-2">
+      <div class="field">
+        <label class="label" for="sc-type">نوع صفحه</label>
+        <select name="screen_type" id="sc-type" class="select" data-type-switch>
+          <?php foreach ($types as $k => [$label, $icon]): ?>
+          <option value="<?= e($k) ?>" <?= $k === $type ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div>
-          <label class="form-label">گروه IPTV</label>
-          <select name="group_id" class="form-input">
+      <div class="field">
+        <label class="label" for="sc-loc">موقعیت</label>
+        <select name="location_id" id="sc-loc" class="select">
+          <option value="">— بدون موقعیت —</option>
+          <?php foreach ($locations ?? [] as $loc): ?>
+          <option value="<?= (int)$loc['id'] ?>"><?= e($loc['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    </div>
+
+    <div class="hm-grid-2">
+      <div class="field">
+        <label class="label" for="sc-orient">جهت نمایش</label>
+        <select name="orientation" id="sc-orient" class="select">
+          <option value="landscape">افقی (Landscape)</option>
+          <option value="portrait">عمودی (Portrait)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="sc-res">رزولوشن</label>
+        <select name="resolution" id="sc-res" class="select">
+          <option value="1920x1080">1920×1080 (Full HD)</option>
+          <option value="3840x2160">3840×2160 (4K)</option>
+          <option value="1280x720">1280×720 (HD)</option>
+          <option value="1080x1920">1080×1920 (Portrait FHD)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ── IPTV ─────────────────────────────────────────────────── -->
+    <div class="hm-section" data-when-type="iptv">
+      <div class="hm-section-h"><i class="fas fa-satellite-dish"></i> تنظیمات IPTV</div>
+      <div class="hm-grid-2">
+        <div class="field">
+          <label class="label" for="sc-group">گروه IPTV</label>
+          <select name="group_id" id="sc-group" class="select">
             <option value="">— بدون گروه —</option>
-            <?php foreach ($groups ?? [] as $g): if ($g['type'] !== 'iptv') continue; ?>
-            <option value="<?=$g['id']?>"><?=e($g['name'])?></option>
+            <?php foreach ($groups ?? [] as $g): if (($g['type'] ?? '') !== 'iptv') continue; ?>
+            <option value="<?= (int)$g['id'] ?>"><?= e($g['name']) ?></option>
             <?php endforeach; ?>
           </select>
-          <div style="margin-top:4px;"><a href="/admin/iptv/screen-groups" target="_blank" style="font-size:10px;color:#f87171;text-decoration:none;"><i class="fas fa-external-link text-xs ml-1"></i>مدیریت گروه‌ها</a></div>
+          <div class="hint"><a href="/admin/iptv/screen-groups" target="_blank">مدیریت گروه‌ها</a></div>
         </div>
-        <div>
-          <label class="form-label">منوی IPTV</label>
-          <select name="iptv_menu_id" class="form-input">
+        <div class="field">
+          <label class="label" for="sc-menu">منوی IPTV</label>
+          <select name="iptv_menu_id" id="sc-menu" class="select">
             <option value="">— بدون منو (بعداً انتخاب کنید) —</option>
             <?php foreach ($iptvMenus ?? [] as $menu): ?>
-            <option value="<?=$menu['id']?>"><?=e($menu['name'])?><?= $menu['group_name'] ? ' ('.$menu['group_name'].')' : '' ?></option>
+            <option value="<?= (int)$menu['id'] ?>"><?= e($menu['name']) ?><?= !empty($menu['group_name']) ? ' (' . e($menu['group_name']) . ')' : '' ?></option>
             <?php endforeach; ?>
           </select>
-          <div style="font-size:10px;color:#475569;margin-top:4px;">
-            <a href="/admin/iptv/menus" target="_blank" style="color:#f87171;text-decoration:none;">
-              <i class="fas fa-external-link text-xs ml-1"></i>مدیریت منوها
-            </a>
-          </div>
+          <div class="hint"><a href="/admin/iptv/menus" target="_blank">مدیریت منوها</a></div>
         </div>
       </div>
     </div>
 
-    <!-- ── In-Flight: پرواز ──────────────────────────────────── -->
-    <?php $createIsInflight = ($_GET['type'] ?? 'signage') === 'inflight'; ?>
-    <div id="inflight-create-section" style="<?= $createIsInflight ? '' : 'display:none;' ?>
-         background:rgba(0,180,216,.04);border:1px solid rgba(0,180,216,.2);
-         border-radius:12px;padding:14px;margin-top:4px;">
-      <h3 style="font-size:12px;font-weight:700;color:#00b4d8;margin-bottom:10px;">✈ پرواز In-Flight</h3>
-      <label class="form-label">انتخاب پرواز (اختیاری — بعداً قابل تغییر)</label>
-      <select name="inflight_flight_id" class="form-input">
-        <option value="">— بدون پرواز —</option>
-        <?php
-        // load flights for create form
-        $tid_create = \App\Core\Auth::tenantId();
-        $flights_create = [];
-        try {
-            global $db;
-            if (!isset($db)) {
-                $db = \App\Core\Database::getInstance();
-            }
-            $flights_create = $db->rows("SELECT id, flight_number, airline_name, origin_iata, dest_iata FROM inflight_flights WHERE tenant_id=? AND is_active=1 ORDER BY flight_number", [$tid_create]) ?: [];
-        } catch (\Throwable $e) {}
-        foreach ($flights_create as $fl):
-        ?>
-        <option value="<?= $fl['id'] ?>">
-          <?= htmlspecialchars($fl['flight_number']) ?>
-          <?= $fl['origin_iata'] ? ' ('.$fl['origin_iata'].' → '.($fl['dest_iata']??'?').')' : '' ?>
-        </option>
-        <?php endforeach; ?>
-      </select>
+    <!-- ── In-Flight ────────────────────────────────────────────── -->
+    <div class="hm-section" data-when-type="inflight">
+      <div class="hm-section-h"><i class="fas fa-plane"></i> پرواز In-Flight</div>
+      <div class="field">
+        <label class="label" for="sc-flight">انتخاب پرواز</label>
+        <select name="inflight_flight_id" id="sc-flight" class="select">
+          <option value="">— بدون پرواز —</option>
+          <?php foreach ($flights as $fl): ?>
+          <option value="<?= (int)$fl['id'] ?>">
+            <?= e($fl['flight_number']) ?><?= $fl['origin_iata'] ? ' (' . e($fl['origin_iata']) . ' → ' . e($fl['dest_iata'] ?? '?') . ')' : '' ?>
+          </option>
+          <?php endforeach; ?>
+        </select>
+        <div class="hint">اختیاری — بعد از ساخت هم قابل تغییر است.</div>
+      </div>
     </div>
 
     <!-- ── Monitor 3D ───────────────────────────────────────────── -->
-    <?php $createIs3d = ($_GET['type'] ?? 'signage') === 'monitor_3d'; ?>
-    <div id="monitor3d-create-section" style="<?= $createIs3d ? '' : 'display:none;' ?>
-         background:rgba(0,229,255,.04);border:1px solid rgba(0,229,255,.2);
-         border-radius:12px;padding:14px;margin-top:4px;">
-      <div style="font-size:11px;font-weight:700;color:#00e5ff;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
-        <span>⬡</span> مانیتور ۳D
-      </div>
-      <div style="font-size:11px;color:#475569;line-height:1.7;">
-        پس از ایجاد صفحه، از منوی <strong style="color:#fff;">مانیتورهای ۳D</strong> در سایدبار،
-        تنظیمات عمق، فرمت و جلوه‌های بصری را اعمال کنید.
-      </div>
+    <div class="hm-section" data-when-type="monitor_3d">
+      <div class="hm-section-h"><i class="fas fa-cube"></i> مانیتور سه‌بعدی</div>
+      <p class="hint">
+        پس از ایجاد صفحه، از منوی «مانیتورهای ۳D» در نوار کناری، تنظیمات عمق،
+        فرمت و جلوه‌های بصری را اعمال کنید.
+      </p>
     </div>
 
-    <div class="flex gap-3 pt-2">
-      <button type="submit" class="btn-primary flex-1 py-3">ایجاد صفحه</button>
-      <a href="/admin/screens" class="btn-ghost px-6">لغو</a>
+    <div class="hm-form-actions">
+      <a class="btn btn-ghost" href="/admin/screens">لغو</a>
+      <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> ایجاد صفحه</button>
     </div>
   </form>
 </div>
+
 <script>
-function toggleIptvCreate(type) {
-  const sec = document.getElementById('iptv-create-section');
-  if (sec) sec.style.display = type === 'iptv' ? '' : 'none';
-  const ifsec = document.getElementById('inflight-create-section');
-  if (ifsec) ifsec.style.display = type === 'inflight' ? '' : 'none';
-  const m3dsec = document.getElementById('monitor3d-create-section');
-  if (m3dsec) m3dsec.style.display = type === 'monitor_3d' ? '' : 'none';
-}
-toggleIptvCreate(document.getElementById('screen_type_sel').value);
+(function () {
+  'use strict';
+  var sel = document.querySelector('[data-type-switch]');
+  if (!sel) return;
+  function apply() {
+    var v = sel.value;
+    document.querySelectorAll('[data-when-type]').forEach(function (el) {
+      el.hidden = el.getAttribute('data-when-type') !== v;
+    });
+  }
+  sel.addEventListener('change', apply);
+  apply();
+})();
 </script>
+
 <?php include VIEWS_PATH . '/partials/layout_footer.php'; ?>

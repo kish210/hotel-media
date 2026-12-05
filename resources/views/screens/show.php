@@ -1,808 +1,567 @@
 <?php
+/**
+ * جزئیات صفحهٔ نمایش.
+ *
+ * بازطراحی v1.6.0: تب‌های رسمی، کارت‌های توکن‌محور، ارقام فارسی،
+ * حذف رنگ‌های هاردکد و alert/confirm بومی. نام فیلدها و مسیرهای API
+ * عیناً حفظ شده‌اند.
+ *
+ * @var array $screen
+ * @var array $locations
+ * @var array $venues
+ * @var array $playlists
+ * @var array $allGroups
+ * @var array $iptvMenus
+ * @var array $iptvRooms
+ * @var array $inflightFlights
+ * @var array $heartbeats
+ */
 use App\Core\Auth;
-$settings  = json_decode($screen['settings'] ?? '{}', true) ?: [];
-$isOnline  = (bool)($screen['is_online'] ?? false);
-$isActive  = ($screen['status'] ?? '') === 'active';
-$actCode   = $screen['activation_code'] ?? null;
-$actExpiry = $screen['activation_expires_at'] ?? null;
-$actValid  = $actCode && $actExpiry && strtotime($actExpiry) > time();
-$locations = $locations ?? [];
-$heartbeats= $heartbeats ?? [];
 
-$profiles  = [
-  'modern'     => ['🎬','مدرن','Chrome / کامپیوتر','#1a7ac4'],
-  'android_tv' => ['📱','Android TV','TV Box / Android','#22c55e'],
-  'lg_tv'      => ['🔵','LG WebOS','تلویزیون LG','#006eb6'],
-  'samsung_tv' => ['⚫','Samsung Tizen','تلویزیون Samsung ۲۰۱۵+','#1428a0'],
-  'orsay_tv'   => ['⬛','Samsung Orsay','تلویزیون Samsung ۲۰۱۳','#0f1e6e'],
-  'legacy'     => ['🖥','سازگار','مرورگر قدیمی','#60a5fa'],
-  'minimal'    => ['⚡','حداقل','Raspberry Pi','#64748b'],
-  'kiosk'      => ['👆','کیوسک','صفحه لمسی','#a855f7'],
+$settings   = json_decode($screen['settings'] ?? '{}', true) ?: [];
+$isOnline   = (bool)($screen['is_online'] ?? false);
+$isActive   = ($screen['status'] ?? '') === 'active';
+$actCode    = $screen['activation_code'] ?? null;
+$actExpiry  = $screen['activation_expires_at'] ?? null;
+$actValid   = $actCode && $actExpiry && strtotime($actExpiry) > time();
+$locations  = $locations ?? [];
+$heartbeats = $heartbeats ?? [];
+
+$profiles = [
+  'modern'     => ['fa-tv',           'مدرن',          'Chrome / کامپیوتر'],
+  'android_tv' => ['fa-mobile-screen','Android TV',    'TV Box / Android'],
+  'lg_tv'      => ['fa-tv',           'LG WebOS',      'تلویزیون LG'],
+  'samsung_tv' => ['fa-tv',           'Samsung Tizen', 'تلویزیون Samsung ۲۰۱۵+'],
+  'orsay_tv'   => ['fa-tv',           'Samsung Orsay', 'تلویزیون Samsung ۲۰۱۳'],
+  'legacy'     => ['fa-desktop',      'سازگار',        'مرورگر قدیمی'],
+  'minimal'    => ['fa-bolt',         'حداقل',         'Raspberry Pi'],
+  'kiosk'      => ['fa-hand-pointer', 'کیوسک',         'صفحه لمسی'],
 ];
 $currentProfile = $settings['player_profile'] ?? 'modern';
+$screenType     = $screen['screen_type'] ?? 'signage';
+$num = static fn($n) => function_exists('persianNumber') ? persianNumber((int)$n) : (string)(int)$n;
 
+$title = $title ?? $screen['name'];
 include VIEWS_PATH . '/partials/layout.php';
+
+$statusLabel = $isActive ? ($isOnline ? 'آنلاین' : 'فعال') : ($actValid ? 'منتظر کد' : 'غیرفعال');
+$statusTone  = $isActive ? ($isOnline ? 'is-on' : 'is-wait') : ($actValid ? 'is-wait' : 'is-off');
 ?>
-
-<!-- ─── Header ─── -->
-<div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
-  <a href="/admin/screens" class="btn-ghost text-sm px-3"><i class="fas fa-arrow-right text-xs"></i></a>
-  <div style="flex:1">
-    <h1 style="font-size:20px;font-weight:800;color:#fff;"><?= e($screen['name']) ?></h1>
-    <div style="display:flex;align-items:center;gap:8px;margin-top:3px;">
-      <code style="font-size:12px;color:#475569;"><?= e($screen['code']) ?></code>
-      <span style="padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600;
-                   background:<?= $isActive?'rgba(34,197,94,.12)':($actValid?'rgba(245,158,11,.12)':'rgba(100,116,139,.12)') ?>;
-                   color:<?= $isActive?'#4ade80':($actValid?'#fbbf24':'#64748b') ?>;
-                   border:1px solid <?= $isActive?'rgba(34,197,94,.3)':($actValid?'rgba(245,158,11,.3)':'rgba(100,116,139,.3)') ?>;">
-        <?= $isActive ? ($isOnline?'● آنلاین':'○ فعال') : ($actValid?'⏳ منتظر کد':'⚪ غیرفعال') ?>
-      </span>
-    </div>
+<div class="hm-page-h">
+  <div>
+    <div class="hm-page-back"><a href="/admin/screens" class="btn btn-ghost btn-sm" aria-label="بازگشت"><i class="fas fa-arrow-right"></i></a></div>
+    <h1><?= e($screen['name']) ?></h1>
+    <p>
+      <code class="hm-code-inline"><?= e($screen['code']) ?></code>
+      <span class="hm-badge <?= $statusTone ?>"><?= e($statusLabel) ?></span>
+      <span class="hm-tag"><i class="fas fa-clock"></i> <?= $screen['last_seen_at'] ? e(timeAgo($screen['last_seen_at'])) : 'بدون ارتباط' ?></span>
+    </p>
   </div>
-  <a href="/player/" target="_blank" class="btn-ghost text-sm flex items-center gap-1.5">
-    <i class="fas fa-external-link text-green-400 text-xs"></i> پلیر
-  </a>
-  <form method="POST" action="/admin/screens/<?= $screen['id'] ?>/delete"
-    onsubmit="return confirm('صفحه «<?= e(addslashes($screen['name'])) ?>» حذف شود؟')">
-    <?= csrf_field() ?>
-    <button type="submit" class="btn-danger text-sm flex items-center gap-1.5">
-      <i class="fas fa-trash text-xs"></i> حذف
-    </button>
-  </form>
-</div>
-
-<!-- ─── Tabs ─── -->
-<div class="tab-bar">
-<button type="button" id="stab-info"       onclick="showTab('info')"       class="tab-btn is-on"><i class="fas fa-sliders"></i>اطلاعات</button>
-<button type="button" id="stab-activation" onclick="showTab('activation')" class="tab-btn"><i class="fas fa-qrcode"></i>فعال‌سازی</button>
-<button type="button" id="stab-player"     onclick="showTab('player')"     class="tab-btn"><i class="fas fa-tv"></i>پلیر</button>
-<button type="button" id="stab-broadcast"  onclick="showTab('broadcast')"  class="tab-btn"><i class="fas fa-bolt"></i>پخش فوری</button>
-<button type="button" id="stab-status"     onclick="showTab('status')"     class="tab-btn"><i class="fas fa-signal"></i>وضعیت</button>
-</div>
-
-<div style="display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start;">
-<div>
-<div id="sec-info">
-  <div class="card">
-    <h2 class="card-h2">
-      <i class="fas fa-sliders text-blue-400 ml-2"></i>تنظیمات صفحه
-    </h2>
-    <form method="POST" action="/admin/screens/<?= $screen['id'] ?>">
+  <div class="acts">
+    <a class="btn btn-secondary" href="/player/" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> پلیر</a>
+    <form method="POST" action="/admin/screens/<?= (int)$screen['id'] ?>/delete" class="hm-form-inline">
       <?= csrf_field() ?>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
-        <div>
-          <label class="form-label">نام صفحه *</label>
-          <input type="text" name="name" class="form-input" required value="<?= e($screen['name']) ?>">
+      <button type="submit" class="btn btn-danger" data-confirm="حذف شود؟" data-confirm-name="<?= e($screen['name']) ?>" data-confirm-ok="حذف">
+        <i class="fas fa-trash"></i> حذف
+      </button>
+    </form>
+  </div>
+</div>
+
+<nav class="tabs hm-tabs" role="tablist" aria-label="بخش‌های صفحه">
+  <button type="button" class="tab active" role="tab" id="stab-info"       data-tab="info"       aria-selected="true"><i class="fas fa-sliders"></i> اطلاعات</button>
+  <button type="button" class="tab"        role="tab" id="stab-activation" data-tab="activation" aria-selected="false"><i class="fas fa-qrcode"></i> فعال‌سازی</button>
+  <button type="button" class="tab"        role="tab" id="stab-player"     data-tab="player"     aria-selected="false"><i class="fas fa-tv"></i> پلیر</button>
+  <button type="button" class="tab"        role="tab" id="stab-broadcast"  data-tab="broadcast"  aria-selected="false"><i class="fas fa-bolt"></i> پخش فوری</button>
+  <button type="button" class="tab"        role="tab" id="stab-status"     data-tab="status"     aria-selected="false"><i class="fas fa-signal"></i> وضعیت</button>
+</nav>
+
+<div class="hm-detail">
+<div class="hm-stack">
+
+<!-- ═══ اطلاعات ═══════════════════════════════════════════════════════ -->
+<section id="sec-info" data-panel="info" role="tabpanel" aria-labelledby="stab-info">
+  <div class="hm-panel">
+    <div class="hm-panel-h"><i class="fas fa-sliders"></i> تنظیمات صفحه</div>
+    <form method="POST" action="/admin/screens/<?= (int)$screen['id'] ?>" class="hm-form">
+      <?= csrf_field() ?>
+
+      <div class="hm-grid-2">
+        <div class="field">
+          <label class="label" for="s-name">نام صفحه <span class="req">*</span></label>
+          <input type="text" id="s-name" name="name" class="input" required value="<?= e($screen['name']) ?>">
         </div>
-        <div>
-          <label class="form-label">توضیحات</label>
-          <input type="text" name="description" class="form-input" value="<?= e($screen['description'] ?? '') ?>">
+        <div class="field">
+          <label class="label" for="s-desc">توضیحات</label>
+          <input type="text" id="s-desc" name="description" class="input" value="<?= e($screen['description'] ?? '') ?>">
         </div>
-        <div>
-          <label class="form-label">جهت نمایش</label>
-          <select name="orientation" class="form-input">
-            <option value="landscape" <?= ($screen['orientation']??'')!=='portrait'?'selected':'' ?>>افقی (Landscape)</option>
-            <option value="portrait"  <?= ($screen['orientation']??'')==='portrait'?'selected':'' ?>>عمودی (Portrait)</option>
+        <div class="field">
+          <label class="label" for="s-orient">جهت نمایش</label>
+          <select name="orientation" id="s-orient" class="select">
+            <option value="landscape" <?= ($screen['orientation'] ?? '') !== 'portrait' ? 'selected' : '' ?>>افقی (Landscape)</option>
+            <option value="portrait"  <?= ($screen['orientation'] ?? '') === 'portrait' ? 'selected' : '' ?>>عمودی (Portrait)</option>
           </select>
         </div>
-        <div>
-          <label class="form-label">رزولوشن</label>
-          <select name="resolution" class="form-input">
-            <?php foreach(['1920x1080'=>'1920×1080 (Full HD)','3840x2160'=>'3840×2160 (4K)','1280x720'=>'1280×720 (HD)','1080x1920'=>'1080×1920 (Portrait)'] as $v=>$l): ?>
-            <option value="<?=$v?>" <?=($screen['resolution']??'1920x1080')===$v?'selected':''?>><?=$l?></option>
+        <div class="field">
+          <label class="label" for="s-res">رزولوشن</label>
+          <select name="resolution" id="s-res" class="select">
+            <?php foreach (['1920x1080' => '1920×1080 (Full HD)', '3840x2160' => '3840×2160 (4K)', '1280x720' => '1280×720 (HD)', '1080x1920' => '1080×1920 (Portrait)'] as $v => $l): ?>
+            <option value="<?= $v ?>" <?= ($screen['resolution'] ?? '1920x1080') === $v ? 'selected' : '' ?>><?= $l ?></option>
             <?php endforeach; ?>
           </select>
         </div>
-        <div>
-          <label class="form-label">موقعیت / شعبه</label>
-          <select name="location_id" class="form-input">
+        <div class="field">
+          <label class="label" for="s-loc">موقعیت / شعبه</label>
+          <select name="location_id" id="s-loc" class="select">
             <option value="">— بدون موقعیت —</option>
             <?php foreach ($locations as $loc): ?>
-            <option value="<?=$loc['id']?>" <?=($screen['location_id']==$loc['id'])?'selected':''?>><?= e($loc['name']) ?></option>
+            <option value="<?= (int)$loc['id'] ?>" <?= (int)$screen['location_id'] === (int)$loc['id'] ? 'selected' : '' ?>><?= e($loc['name']) ?></option>
             <?php endforeach; ?>
           </select>
         </div>
-        <div>
-          <label class="form-label">نوع صفحه</label>
-          <select name="screen_type" id="screen_type_sel" class="form-input"
-                  onchange="toggleIptvFields(this.value)">
-            <option value="signage"    <?=($screen['screen_type']??'signage')==='signage'?'selected':''?>>📺 Signage (محتوای دیجیتال)</option>
-            <option value="iptv"       <?=($screen['screen_type']??'')==='iptv'?'selected':''?>>📡 IPTV (کانال زنده)</option>
-            <option value="inflight"   <?=($screen['screen_type']??'')==='inflight'?'selected':''?>>✈ In-Flight (داخل هواپیما)</option>
-            <option value="monitor_3d" <?=($screen['screen_type']??'')==='monitor_3d'?'selected':''?>>⬡ Monitor 3D (نمایشگر سه‌بعدی)</option>
+        <div class="field">
+          <label class="label" for="screen_type_sel">نوع صفحه</label>
+          <select name="screen_type" id="screen_type_sel" class="select">
+            <option value="signage"    <?= $screenType === 'signage' ? 'selected' : '' ?>>تابلو (محتوای دیجیتال)</option>
+            <option value="iptv"       <?= $screenType === 'iptv' ? 'selected' : '' ?>>IPTV (کانال زنده)</option>
+            <option value="inflight"   <?= $screenType === 'inflight' ? 'selected' : '' ?>>In-Flight (داخل هواپیما)</option>
+            <option value="monitor_3d" <?= $screenType === 'monitor_3d' ? 'selected' : '' ?>>Monitor 3D (نمایشگر سه‌بعدی)</option>
           </select>
         </div>
-        <div>
-          <label class="form-label">گروه</label>
-          <select name="group_id" id="group_id_sel" class="form-input"
-                  onchange="onGroupChange(this.value)">
+        <div class="field">
+          <label class="label" for="group_id_sel">گروه</label>
+          <select name="group_id" id="group_id_sel" class="select">
             <option value="">— بدون گروه —</option>
             <?php foreach ($allGroups ?? [] as $g): ?>
-            <option value="<?=$g['id']?>" data-type="<?=$g['type']?>"
-                    <?=($screen['group_id']==$g['id'])?'selected':''?>>
-              <?=e($g['name'])?> (<?=$g['type']?>)
+            <option value="<?= (int)$g['id'] ?>" data-type="<?= e($g['type'] ?? '') ?>"
+                    <?= (int)$screen['group_id'] === (int)$g['id'] ? 'selected' : '' ?>>
+              <?= e($g['name']) ?> (<?= e($g['type'] ?? '') ?>)
             </option>
             <?php endforeach; ?>
           </select>
         </div>
-        <div id="venue-section" style="<?= ($screen['screen_type'] ?? 'signage') === 'iptv' ? 'display:none;' : '' ?>">
-          <?php /* محل (Zone): پلی‌لیست می‌تواند روی کل یک محل منتشر شود،
-                   پس این فیلد تنها راه رسیدن برنامهٔ «همهٔ صفحه‌های لابی»
-                   به این صفحه است.
-
-                   برای تلویزیون اتاق پنهان است: انتشار روی Zone فقط
-                   پلی‌لیست است و اتاق پلی‌لیست پخش نمی‌کند، پس این
-                   انتخاب هم بی‌صدا بی‌اثر می‌ماند. اتاق خودش محلش است. */ ?>
-          <label class="form-label">محل در هتل (Zone)</label>
-          <select name="venue_id" class="form-input">
+        <?php /* محل (Zone): پلی‌لیست می‌تواند روی کل یک محل منتشر شود، پس این
+                 فیلد تنها راه رسیدن برنامهٔ «همهٔ صفحه‌های لابی» به این صفحه
+                 است. برای تلویزیون اتاق پنهان است چون پلی‌لیست پخش نمی‌کند. */ ?>
+        <div class="field" id="venue-section">
+          <label class="label" for="s-venue">محل در هتل (Zone)</label>
+          <select name="venue_id" id="s-venue" class="select">
             <option value="">— تعیین نشده —</option>
             <?php foreach ($venues ?? [] as $v): ?>
-            <option value="<?= (int)$v['id'] ?>" <?= ((int)($screen['venue_id'] ?? 0) === (int)$v['id']) ? 'selected' : '' ?>>
-              <?= e($v['name']) ?><?= $v['floor'] ? ' — طبقهٔ ' . e($v['floor']) : '' ?>
+            <option value="<?= (int)$v['id'] ?>" <?= (int)($screen['venue_id'] ?? 0) === (int)$v['id'] ? 'selected' : '' ?>>
+              <?= e($v['name']) ?><?= !empty($v['floor']) ? ' — طبقهٔ ' . e($v['floor']) : '' ?>
             </option>
             <?php endforeach; ?>
           </select>
           <?php if (empty($venues)): ?>
-          <div style="font-size:11px;color:#64748b;margin-top:4px;">
-            هنوز محلی ثبت نشده — <a href="/admin/zones" style="color:#38bdf8;">ساخت محل</a>
-          </div>
+          <div class="hint">هنوز محلی ثبت نشده — <a href="/admin/zones">ساخت محل</a></div>
           <?php endif; ?>
         </div>
-        <div>
-          <label class="form-label">برچسب‌ها</label>
-          <input type="text" name="tags" class="form-input" value="<?= e($screen['tags'] ?? '') ?>" placeholder="tv-lobby, floor-1, ...">
+        <div class="field">
+          <label class="label" for="s-tags">برچسب‌ها</label>
+          <input type="text" id="s-tags" name="tags" class="input" value="<?= e($screen['tags'] ?? '') ?>" placeholder="tv-lobby, floor-1, …">
         </div>
+      </div>
 
-        <?php $isIptvScreen = ($screen['screen_type'] ?? 'signage') === 'iptv'; ?>
-        <?php /* انتخاب پلی‌لیست — تا پیش از این اصلا در این صفحه نبود و
-                 راهی برای وصل‌کردن پلی‌لیست به یک صفحه وجود نداشت.
-                 فقط پلی‌لیست‌های همین دنیا (+ «هر دو») فهرست می‌شوند. */ ?>
-        <?php /* برای تلویزیون اتاق پنهان است: پروفایل پلیر اتاق
-                 (`player/profiles/iptv.php`) هیچ ارجاعی به پلی‌لیست
-                 ندارد. تا پیش از این اپراتور می‌توانست روی یک تلویزیون
-                 اتاق پلی‌لیست بگذارد، ذخیره شود، و هیچ اتفاقی نیفتد —
-                 بی هیچ پیامی که بگوید چرا. */ ?>
-        <div id="playlist-section" style="grid-column:1/-1;<?= $isIptvScreen ? 'display:none;' : '' ?>">
-          <label class="form-label">
-            پلی‌لیستی که روی این صفحه پخش شود
-          </label>
-          <select name="current_playlist_id" class="form-input">
-            <option value="">— هیچ‌کدام —</option>
-            <?php foreach ($playlists ?? [] as $pl):
-              $plw = $pl['screen_type'] ?? 'any';
-              $tag = $plw === 'any' ? ' (هر دو)' : ''; ?>
-              <option value="<?= (int)$pl['id'] ?>"
-                <?= ((int)($screen['current_playlist_id'] ?? 0) === (int)$pl['id']) ? 'selected' : '' ?>>
-                <?= e((string)$pl['name']) . $tag ?>
-              </option>
-            <?php endforeach; ?>
-          </select>
-          <p style="font-size:11px;color:#64748b;margin-top:5px;line-height:1.8;">
-            یک <b>برنامه‌ی زمان‌بندی‌شده‌ی مخصوص همین صفحه</b> بر این انتخاب مقدم است.
-            در عوض این انتخاب بر برنامه‌های «همه‌ی صفحات» مقدم می‌شود.
-          </p>
-
-          <?php /* لوگو، دما و نوار متحرک روی خودِ پلی‌لیست‌اند، نه روی صفحه.
-                   منطقش این است که هتلی با چند تابلو هرکدام را جدا برند کند —
-                   ولی چون اپراتور آن‌ها را در این صفحه می‌جوید، مسیرش اینجا
-                   صریح گفته و لینک می‌شود. */ ?>
-          <?php $curPl = (int)($screen['current_playlist_id'] ?? 0); ?>
-          <div style="margin-top:9px;background:rgba(26,122,196,.07);border:1px solid rgba(26,122,196,.18);
-                      border-radius:9px;padding:10px 12px;font-size:11px;color:#94a3b8;line-height:1.9;">
-            <i class="fas fa-circle-info" style="color:#60a5fa;font-size:10px;"></i>
-            <b style="color:#cbd5e1;">لوگو، دمای هوا، نوار متحرک و پس‌زمینه</b>
-            روی خودِ پلی‌لیست تنظیم می‌شوند، نه اینجا — تا هر تابلو برند خودش را داشته باشد.
+      <?php /* برای تلویزیون اتاق پنهان است: پروفایل پلیر اتاق هیچ ارجاعی به
+               پلی‌لیست ندارد، پس انتخابش بی‌صدا بی‌اثر می‌ماند. */ ?>
+      <div class="field" id="playlist-section">
+        <label class="label" for="s-playlist">پلی‌لیستی که روی این صفحه پخش شود</label>
+        <select name="current_playlist_id" id="s-playlist" class="select">
+          <option value="">— هیچ‌کدام —</option>
+          <?php foreach ($playlists ?? [] as $pl):
+            $plw = $pl['screen_type'] ?? 'any';
+            $tag = $plw === 'any' ? ' (هر دو)' : ''; ?>
+          <option value="<?= (int)$pl['id'] ?>" <?= (int)($screen['current_playlist_id'] ?? 0) === (int)$pl['id'] ? 'selected' : '' ?>>
+            <?= e((string)$pl['name'] . $tag) ?>
+          </option>
+          <?php endforeach; ?>
+        </select>
+        <div class="hint">
+          یک <b>برنامهٔ زمان‌بندی‌شدهٔ مخصوص همین صفحه</b> بر این انتخاب مقدم است؛
+          در عوض این انتخاب بر برنامه‌های «همهٔ صفحه‌ها» مقدم می‌شود.
+        </div>
+        <?php $curPl = (int)($screen['current_playlist_id'] ?? 0); ?>
+        <div class="hm-note">
+          <i class="fas fa-circle-info"></i>
+          <div>
+            <b>لوگو، دمای هوا، نوار متحرک و پس‌زمینه</b> روی خودِ پلی‌لیست تنظیم می‌شوند،
+            نه اینجا — تا هر تابلو برند خودش را داشته باشد.
             <?php if ($curPl > 0): ?>
-              <a href="/admin/playlists/<?= $curPl ?>/edit" style="color:#60a5fa;">
-                تنظیم برندینگ همین پلی‌لیست ←
-              </a>
+            <a href="/admin/playlists/<?= $curPl ?>/edit">تنظیم برندینگ همین پلی‌لیست ←</a>
             <?php else: ?>
-              ابتدا یک پلی‌لیست انتخاب و ذخیره کنید.
+            ابتدا یک پلی‌لیست انتخاب و ذخیره کنید.
             <?php endif; ?>
           </div>
         </div>
       </div>
 
-      <!-- ── بخش IPTV: منو (فقط وقتی نوع صفحه = IPTV) ─────────── -->
-      <?php $isIptv = ($screen['screen_type'] ?? 'signage') === 'iptv'; ?>
-      <div id="iptv-menu-section" style="<?= $isIptv ? '' : 'display:none;' ?>
-           margin-bottom:14px;background:rgba(239,68,68,.04);border:1px solid rgba(239,68,68,.15);
-           border-radius:12px;padding:14px;">
-        <h3 style="font-size:12px;font-weight:700;color:#f87171;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
-          <i class="fas fa-bars"></i>منوی IPTV — محتوای قابل انتخاب توسط کاربر
-        </h3>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
-          <div>
-            <label class="form-label">انتخاب منو</label>
-            <select name="iptv_menu_id" id="iptv_menu_sel" class="form-input">
-              <option value="">— بدون منو —</option>
-              <?php foreach ($iptvMenus ?? [] as $menu): ?>
-              <option value="<?=$menu['id']?>"
-                      data-group="<?=$menu['group_id']?>"
-                      <?=($screen['iptv_menu_id']==$menu['id'])?'selected':''?>>
-                <?=e($menu['name'])?><?= $menu['group_name'] ? ' ('.$menu['group_name'].')' : '' ?>
-                (<?=$menu['item_count']?> آیتم)
-              </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-          <a href="/admin/iptv/menus" target="_blank"
-             style="padding:9px 14px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);
-                    border-radius:10px;color:#f87171;font-size:12px;text-decoration:none;
-                    display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">
-            <i class="fas fa-external-link text-xs"></i>مدیریت منوها
-          </a>
+      <!-- IPTV -->
+      <div class="hm-section" id="iptv-menu-section" data-when-type="iptv" hidden>
+        <div class="hm-section-h"><i class="fas fa-bars"></i> منوی IPTV — محتوای قابل انتخاب توسط کاربر</div>
+        <div class="field">
+          <label class="label" for="iptv_menu_sel">انتخاب منو</label>
+          <select name="iptv_menu_id" id="iptv_menu_sel" class="select">
+            <option value="">— بدون منو —</option>
+            <?php foreach ($iptvMenus ?? [] as $menu): ?>
+            <option value="<?= (int)$menu['id'] ?>" data-group="<?= (int)($menu['group_id'] ?? 0) ?>"
+                    <?= (int)($screen['iptv_menu_id'] ?? 0) === (int)$menu['id'] ? 'selected' : '' ?>>
+              <?= e($menu['name']) ?><?= !empty($menu['group_name']) ? ' (' . e($menu['group_name']) . ')' : '' ?> (<?= e($num($menu['item_count'] ?? 0)) ?> آیتم)
+            </option>
+            <?php endforeach; ?>
+          </select>
+          <div class="hint"><a href="/admin/iptv/menus" target="_blank">مدیریت منوها</a></div>
         </div>
-
-        <!-- پیش‌نمایش آیتم‌های منوی انتخابی -->
-        <div id="menu-items-preview" style="margin-top:10px;display:none;">
-          <div style="font-size:10px;color:#64748b;margin-bottom:6px;">آیتم‌های این منو:</div>
-          <div id="menu-items-chips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        <div id="menu-items-preview" hidden>
+          <div class="hint">آیتم‌های این منو:</div>
+          <div id="menu-items-chips" class="hm-tag-row"></div>
         </div>
-
-        <!-- اتاق IPTV -->
-        <div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(239,68,68,.1);">
-          <label class="form-label"><i class="fas fa-door-open text-xs ml-1" style="color:#f87171;"></i>اتاق / واحد <span style="color:#475569;font-weight:400;">(اختیاری)</span></label>
-          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
-            <select name="iptv_room_id" id="iptv_room_sel" class="form-input">
-              <option value="">— بدون اتاق —</option>
-              <?php foreach ($iptvRooms ?? [] as $room): ?>
-              <option value="<?= $room['id'] ?>"
-                      <?= ($screen['iptv_room_id'] ?? '') == $room['id'] ? 'selected' : '' ?>>
-                <?= e($room['room_number']) ?><?= $room['room_name'] ? ' — ' . e($room['room_name']) : '' ?>
-                <?= $room['floor'] !== null ? ' (طبقه '.$room['floor'].')' : '' ?>
-              </option>
-              <?php endforeach; ?>
-            </select>
-            <a href="/admin/iptv/rooms" target="_blank"
-               style="padding:9px 12px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);
-                      border-radius:10px;color:#f87171;font-size:12px;text-decoration:none;
-                      display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">
-              <i class="fas fa-external-link text-xs"></i>اتاق‌ها
-            </a>
-          </div>
-          <div style="font-size:10px;color:#475569;margin-top:5px;">
+        <div class="field">
+          <label class="label" for="iptv_room_sel"><i class="fas fa-door-open"></i> اتاق / واحد <span class="hm-muted">(اختیاری)</span></label>
+          <select name="iptv_room_id" id="iptv_room_sel" class="select">
+            <option value="">— بدون اتاق —</option>
+            <?php foreach ($iptvRooms ?? [] as $room): ?>
+            <option value="<?= (int)$room['id'] ?>" <?= (string)($screen['iptv_room_id'] ?? '') === (string)$room['id'] ? 'selected' : '' ?>>
+              <?= e($room['room_number']) ?><?= !empty($room['room_name']) ? ' — ' . e($room['room_name']) : '' ?><?= $room['floor'] !== null ? ' (طبقه ' . e($num($room['floor'])) . ')' : '' ?>
+            </option>
+            <?php endforeach; ?>
+          </select>
+          <div class="hint">
             با انتخاب اتاق، شماره اتاق روی TV نمایش می‌یابد و می‌توانید از طریق PMS پیام بفرستید.
+            <a href="/admin/iptv/rooms" target="_blank">اتاق‌ها</a>
           </div>
         </div>
       </div>
 
-      <!-- ── بخش In-Flight: پرواز (فقط وقتی نوع صفحه = inflight) ─── -->
-      <?php $isInflight = ($screen['screen_type'] ?? 'signage') === 'inflight'; ?>
-      <div id="inflight-section" style="<?= $isInflight ? '' : 'display:none;' ?>
-           margin-bottom:14px;background:rgba(0,180,216,.04);border:1px solid rgba(0,180,216,.2);
-           border-radius:12px;padding:14px;">
-        <h3 style="font-size:12px;font-weight:700;color:#00b4d8;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
-          <i class="fas fa-plane"></i>پرواز — اطلاعات نمایش داده می‌شود
-        </h3>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
-          <div>
-            <label class="form-label">انتخاب پرواز</label>
-            <select name="inflight_flight_id" id="inflight_flight_sel" class="form-input">
-              <option value="">— بدون پرواز —</option>
-              <?php foreach ($inflightFlights ?? [] as $fl): ?>
-              <option value="<?= $fl['id'] ?>"
-                      <?= ($screen['inflight_flight_id'] ?? '') == $fl['id'] ? 'selected' : '' ?>>
-                <?= e($fl['flight_number']) ?>
-                <?= $fl['origin_iata'] ? ' ('.$fl['origin_iata'].' → '.($fl['dest_iata']??'?').')' : '' ?>
-                <?= $fl['airline_name'] ? ' — '.e($fl['airline_name']) : '' ?>
-              </option>
-              <?php endforeach; ?>
-            </select>
+      <!-- In-Flight -->
+      <div class="hm-section" id="inflight-section" data-when-type="inflight" hidden>
+        <div class="hm-section-h"><i class="fas fa-plane"></i> پرواز — اطلاعات نمایش داده می‌شود</div>
+        <div class="field">
+          <label class="label" for="inflight_flight_sel">انتخاب پرواز</label>
+          <select name="inflight_flight_id" id="inflight_flight_sel" class="select">
+            <option value="">— بدون پرواز —</option>
+            <?php foreach ($inflightFlights ?? [] as $fl): ?>
+            <option value="<?= (int)$fl['id'] ?>" <?= (string)($screen['inflight_flight_id'] ?? '') === (string)$fl['id'] ? 'selected' : '' ?>>
+              <?= e($fl['flight_number']) ?><?= $fl['origin_iata'] ? ' (' . e($fl['origin_iata']) . ' → ' . e($fl['dest_iata'] ?? '?') . ')' : '' ?><?= !empty($fl['airline_name']) ? ' — ' . e($fl['airline_name']) : '' ?>
+            </option>
+            <?php endforeach; ?>
+          </select>
+          <div class="hint">
+            نمایشگر اطلاعات پرواز (نقشه، ارتفاع، سرعت، ETA) را برای مسافران نشان می‌دهد.
+            <a href="/admin/inflight" target="_blank">مدیریت پروازها</a>
           </div>
-          <a href="/admin/inflight" target="_blank"
-             style="padding:9px 14px;background:rgba(0,180,216,.1);border:1px solid rgba(0,180,216,.3);
-                    border-radius:10px;color:#00b4d8;font-size:12px;text-decoration:none;
-                    display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">
-            <i class="fas fa-external-link text-xs"></i>مدیریت پروازها
-          </a>
-        </div>
-        <div style="font-size:10px;color:#475569;margin-top:6px;">
-          نمایشگر اطلاعات پرواز (نقشه، ارتفاع، سرعت، ETA) را برای مسافران نشان می‌دهد.
         </div>
       </div>
 
-      <!-- ── بخش Monitor 3D ──────────────────────────────────────────── -->
-      <?php $is3d = ($screen['screen_type'] ?? 'signage') === 'monitor_3d'; ?>
-      <div id="monitor3d-section" style="<?= $is3d ? '' : 'display:none;' ?>
-           margin-bottom:14px;background:rgba(0,229,255,.04);border:1px solid rgba(0,229,255,.2);
-           border-radius:12px;padding:14px;">
-        <h3 style="font-size:12px;font-weight:700;color:#00e5ff;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
-          <span>⬡</span> مانیتور ۳D — تنظیمات عمق و جلوه
-        </h3>
-        <div style="font-size:11px;color:#475569;margin-bottom:10px;line-height:1.7;">
-          برای تنظیمات پیشرفته مانیتور ۳D (فرمت، عمق، رنگ هولوگرام، parallax) به صفحه اختصاصی مراجعه کنید.
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a href="/admin/monitor3d"
-             style="padding:8px 14px;background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.3);
-                    border-radius:10px;color:#00e5ff;font-size:12px;text-decoration:none;
-                    display:inline-flex;align-items:center;gap:5px;">
-            <i class="fas fa-sliders text-xs"></i> تنظیمات پیشرفته ۳D
-          </a>
-          <a href="/admin/monitor3d/<?= $screen['id'] ?>/preview" target="_blank"
-             style="padding:8px 14px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2);
-                    border-radius:10px;color:#67e8f9;font-size:12px;text-decoration:none;
-                    display:inline-flex;align-items:center;gap:5px;">
-            <i class="fas fa-eye text-xs"></i> پیش‌نمایش پلیر ۳D
-          </a>
+      <!-- Monitor 3D -->
+      <div class="hm-section" id="monitor3d-section" data-when-type="monitor_3d" hidden>
+        <div class="hm-section-h"><i class="fas fa-cube"></i> مانیتور سه‌بعدی — تنظیمات عمق و جلوه</div>
+        <p class="hint">برای تنظیمات پیشرفته (فرمت، عمق، رنگ هولوگرام، parallax) به صفحهٔ اختصاصی بروید.</p>
+        <div class="hm-inline-actions">
+          <a class="btn btn-secondary btn-sm" href="/admin/monitor3d"><i class="fas fa-sliders"></i> تنظیمات پیشرفته</a>
+          <a class="btn btn-ghost btn-sm" href="/admin/monitor3d/<?= (int)$screen['id'] ?>/preview" target="_blank"><i class="fas fa-eye"></i> پیش‌نمایش پلیر</a>
         </div>
       </div>
 
-      <button type="submit" class="btn-primary text-sm px-6 py-2.5">
-        <i class="fas fa-save text-xs ml-1"></i> ذخیره اطلاعات
-      </button>
+      <div class="hm-form-actions">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> ذخیره اطلاعات</button>
+      </div>
     </form>
-    <script>
-    // داده منوها برای پیش‌نمایش
-    const IPTV_MENUS_DATA = <?= json_encode(
-      array_map(fn($m) => [
-        'id'         => $m['id'],
-        'group_id'   => $m['group_id'],
-        'name'       => $m['name'],
-        'item_count' => $m['item_count'],
-        'items'      => $m['items'] ?? [],
-      ], $iptvMenus ?? []),
-      JSON_UNESCAPED_UNICODE
-    ) ?>;
-
-    function toggleIptvFields(type) {
-      const sec = document.getElementById('iptv-menu-section');
-      sec.style.display = type === 'iptv' ? '' : 'none';
-      /* پلی‌لیست روی تلویزیون اتاق پخش نمی‌شود، پس انتخابش هم نباید
-         دیده شود — وگرنه اپراتور چیزی تنظیم می‌کند که بی‌صدا بی‌اثر است */
-      const plSec = document.getElementById('playlist-section');
-      if (plSec) plSec.style.display = type === 'iptv' ? 'none' : '';
-      const vnSec = document.getElementById('venue-section');
-      if (vnSec) vnSec.style.display = type === 'iptv' ? 'none' : '';
-      const appr = document.getElementById('iptv-appearance-card');
-      if (appr) appr.style.display = type === 'iptv' ? '' : 'none';
-      const ifSec = document.getElementById('inflight-section');
-      if (ifSec) ifSec.style.display = type === 'inflight' ? '' : 'none';
-      const m3dSec = document.getElementById('monitor3d-section');
-      if (m3dSec) m3dSec.style.display = type === 'monitor_3d' ? '' : 'none';
-      // فیلتر گروه‌ها بر اساس نوع
-      const grpSel = document.getElementById('group_id_sel');
-      Array.from(grpSel.options).forEach(opt => {
-        if (!opt.value) return; // گزینه خالی
-        opt.style.display = (opt.dataset.type === type || opt.dataset.type === '') ? '' : 'none';
-      });
-    }
-
-    function onGroupChange(groupId) {
-      // فیلتر منوها بر اساس گروه انتخابی
-      const menuSel = document.getElementById('iptv_menu_sel');
-      if (!menuSel) return;
-      const gid = groupId ? parseInt(groupId) : null;
-      Array.from(menuSel.options).forEach(opt => {
-        if (!opt.value) return;
-        const optGroup = opt.dataset.group ? parseInt(opt.dataset.group) : null;
-        opt.style.display = (!gid || optGroup === gid) ? '' : 'none';
-      });
-      // اگر منوی فعلی دیده نمیشه، reset کن
-      const cur = menuSel.options[menuSel.selectedIndex];
-      if (cur && cur.style.display === 'none') menuSel.value = '';
-      showMenuPreview(menuSel.value);
-    }
-
-    document.getElementById('iptv_menu_sel')?.addEventListener('change', function() {
-      showMenuPreview(this.value);
-    });
-
-    async function showMenuPreview(menuId) {
-      const preview = document.getElementById('menu-items-preview');
-      const chips   = document.getElementById('menu-items-chips');
-      if (!menuId || !preview) { preview && (preview.style.display='none'); return; }
-      try {
-        const r = await fetch(`/api/v1/iptv/menus/${menuId}`);
-        const d = await r.json();
-        const items = d.data?.items || [];
-        if (!items.length) { preview.style.display='none'; return; }
-        chips.innerHTML = items.map(item => `
-          <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;
-                       border-radius:20px;background:${item.color}15;border:1px solid ${item.color}33;
-                       font-size:11px;color:${item.color};">
-            <i class="${item.icon}"></i>${item.label}
-          </span>`).join('');
-        preview.style.display = '';
-      } catch(e) { preview.style.display='none'; }
-    }
-
-    // اجرا هنگام بارگذاری
-    toggleIptvFields(document.getElementById('screen_type_sel').value);
-    showMenuPreview(document.getElementById('iptv_menu_sel')?.value || '');
-    </script>
   </div>
-</div>
+</section>
 
-<div id="sec-activation" style="display:none;">
-  <div class="card" style="border:1px solid rgba(<?=$isActive?'34,197,94':'245,158,11'?>,0.25);">
-    <h2 class="card-h2">
-      <i class="fas fa-qrcode text-yellow-400 ml-2"></i>فعال‌سازی صفحه نمایش
-    </h2>
+<!-- ═══ فعال‌سازی ══════════════════════════════════════════════════════ -->
+<section id="sec-activation" data-panel="activation" role="tabpanel" aria-labelledby="stab-activation" hidden>
+  <div class="hm-panel">
+    <div class="hm-panel-h"><i class="fas fa-qrcode"></i> فعال‌سازی صفحهٔ نمایش</div>
 
-    <!-- راهنما step-by-step -->
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;">
-      <?php $steps = [
-        [1,'کد جدید',$actCode||$isActive,'بازتولید کد ۶ رقمی'],
-        [2,'باز کردن پلیر',$isActive||$actValid,'آدرس را در TV باز کنید'],
-        [3,'وارد کردن کد',$isActive,'کد را در صفحه TV وارد کنید'],
-        [4,'پلی‌لیست',$isActive,'پلی‌لیست را از زمان‌بندی وصل کنید'],
-      ];
-      foreach ($steps as [$n,$t,$done,$desc]): ?>
-      <div style="text-align:center;padding:12px 8px;border-radius:10px;
-                  background:<?=$done?'rgba(34,197,94,.08)':'rgba(255,255,255,.03)'?>;
-                  border:1px solid <?=$done?'rgba(34,197,94,.25)':'rgba(255,255,255,.06)'?>;">
-        <div style="width:28px;height:28px;border-radius:50%;margin:0 auto 8px;
-                    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;
-                    background:<?=$done?'#22c55e':'rgba(255,255,255,.08)'?>;
-                    color:<?=$done?'#000':'#64748b'?>;">
-          <?= $done ? '✓' : $n ?>
-        </div>
-        <div style="font-size:11px;font-weight:700;color:<?=$done?'#4ade80':'#94a3b8'?>;margin-bottom:4px;"><?= $t ?></div>
-        <div style="font-size:9px;color:#475569;"><?= $desc ?></div>
-      </div>
+    <?php
+    $steps = [
+      ['کد جدید',        'بازتولید کد ۶ رقمی',            $actCode || $isActive],
+      ['باز کردن پلیر',  'آدرس را در TV باز کنید',        $isActive || $actValid],
+      ['وارد کردن کد',   'کد را در صفحهٔ TV وارد کنید',    $isActive],
+      ['پلی‌لیست',        'از زمان‌بندی وصل کنید',          $isActive],
+    ];
+    ?>
+    <ol class="hm-steps">
+      <?php foreach ($steps as $i => [$t, $desc, $done]): ?>
+      <li class="hm-step<?= $done ? ' is-done' : '' ?>">
+        <span class="hm-step-num"><?= $done ? '<i class="fas fa-check"></i>' : e($num($i + 1)) ?></span>
+        <span class="hm-step-title"><?= e($t) ?></span>
+        <span class="hm-step-desc"><?= e($desc) ?></span>
+      </li>
       <?php endforeach; ?>
-    </div>
+    </ol>
 
-    <!-- کد -->
-    <div style="display:flex;gap:10px;margin-bottom:14px;">
-      <div style="flex:1;background:#0a0a14;border:2px solid rgba(245,158,11,<?=$actValid?.5:.2?>);
-                  border-radius:12px;padding:18px;text-align:center;
-                  font-family:monospace;font-size:36px;font-weight:900;letter-spacing:12px;
-                  color:<?=$actValid?'#1a7ac4':'#475569'?>;">
+    <div class="hm-activation">
+      <div class="hm-activation-code<?= $actValid ? ' is-live' : '' ?>" aria-live="polite">
         <?= $actValid ? e($actCode) : '──────' ?>
       </div>
-      <form method="POST" action="/admin/screens/<?= $screen['id'] ?>">
+      <form method="POST" action="/admin/screens/<?= (int)$screen['id'] ?>" class="hm-form-inline">
         <?= csrf_field() ?>
         <input type="hidden" name="_action" value="regenerate_code">
-        <button type="submit"
-          style="padding:0 20px;height:100%;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);
-                 border-radius:12px;color:#fbbf24;cursor:pointer;font-size:13px;font-weight:600;
-                 font-family:'Vazirmatn',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;">
-          <i class="fas fa-rotate fa-lg"></i>
-          <span>کد جدید</span>
-        </button>
+        <button type="submit" class="btn btn-secondary"><i class="fas fa-rotate"></i> کد جدید</button>
       </form>
     </div>
     <?php if ($actValid): ?>
-    <p style="font-size:11px;color:#64748b;text-align:center;margin-bottom:14px;">
-      ⏱ اعتبار تا: <strong style="color:#fbbf24;"><?= date('H:i:s', strtotime($actExpiry)) ?></strong>
-      (<?= max(0, (int)((strtotime($actExpiry)-time())/60)) ?> دقیقه مانده)
+    <p class="hint hm-center">
+      اعتبار تا <b><?= e(date('H:i:s', strtotime($actExpiry))) ?></b> —
+      <?= e($num(max(0, (int)((strtotime($actExpiry) - time()) / 60)))) ?> دقیقه مانده
     </p>
     <?php endif; ?>
 
-    <!-- URL پلیر -->
-    <div style="background:#0d0d14;border-radius:10px;padding:14px;">
-      <p style="font-size:11px;color:#64748b;margin-bottom:8px;">
-        <i class="fas fa-tv text-xs ml-1"></i>آدرس پلیر (یکسان برای همه صفحات):
-      </p>
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-        <code id="player-url" style="flex:1;font-size:13px;color:#60a5fa;word-break:break-all;
-              background:rgba(59,130,246,.05);padding:8px;border-radius:8px;border:1px solid rgba(59,130,246,.15);">
-          <?= env('APP_URL','http://localhost') ?>/player/
-        </code>
-        <button onclick="copyPlayerUrl()"
-          style="flex-shrink:0;padding:8px 12px;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.3);
-                 border-radius:8px;color:#60a5fa;cursor:pointer;font-size:11px;font-family:'Vazirmatn',sans-serif;">
-          <i class="fas fa-copy ml-1 text-xs"></i>کپی
-        </button>
-        <a href="/player/" target="_blank"
-           style="flex-shrink:0;padding:8px 12px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);
-                  border-radius:8px;color:#4ade80;font-size:11px;text-decoration:none;">
-          <i class="fas fa-external-link ml-1 text-xs"></i>باز کن
-        </a>
+    <div class="hm-url-box">
+      <p class="hint"><i class="fas fa-tv"></i> آدرس پلیر (یکسان برای همهٔ صفحه‌ها):</p>
+      <div class="hm-url-row">
+        <code id="player-url"><?= e(env('APP_URL', 'http://localhost')) ?>/player/</code>
+        <button type="button" class="btn btn-secondary btn-sm" id="copy-player-url"><i class="fas fa-copy"></i> کپی</button>
+        <a class="btn btn-ghost btn-sm" href="/player/" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> باز کن</a>
       </div>
-      <p style="font-size:11px;color:#475569;line-height:1.7;">
-        <i class="fas fa-circle-info text-xs ml-1" style="color:#4098db;"></i>
-        مرورگر/TV را به این آدرس ببرید، سپس کد فعال‌سازی زیر را وارد کنید تا این صفحه متصل شود.
+      <p class="hint">
+        مرورگر/TV را به این آدرس ببرید، سپس کد فعال‌سازی بالا را وارد کنید تا این صفحه متصل شود.
       </p>
     </div>
   </div>
-</div>
+</section>
 
-<div id="sec-player" style="display:none;">
-  <form method="POST" action="/admin/screens/<?= $screen['id'] ?>">
+<!-- ═══ پلیر ══════════════════════════════════════════════════════════ -->
+<section id="sec-player" data-panel="player" role="tabpanel" aria-labelledby="stab-player" hidden>
+  <form method="POST" action="/admin/screens/<?= (int)$screen['id'] ?>" class="hm-form">
     <?= csrf_field() ?>
     <input type="hidden" name="section" value="overlay">
 
-    <!-- انتخاب پروفایل -->
-    <div class="card mb-4">
-      <h2 class="card-h2">
-        <i class="fas fa-tv text-purple-400 ml-2"></i>پروفایل پلیر
-      </h2>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px;">
-        <?php foreach ($profiles as $pk=>[$ico,$name,$desc,$clr]): $on=$currentProfile===$pk; ?>
-        <button type="button" onclick="setProfile('<?=$pk?>')" id="pp-<?=$pk?>"
-          style="padding:14px 8px;border-radius:12px;text-align:center;cursor:pointer;
-                 background:<?=$on?'rgba(26,122,196,.15)':'rgba(255,255,255,.03)'?>;
-                 border:1px solid <?=$on?$clr:'rgba(255,255,255,.08)'?>;
-                 transition:all 0.2s;font-family:'Vazirmatn',sans-serif;">
-          <div style="font-size:24px;margin-bottom:8px;"><?=$ico?></div>
-          <div style="font-size:12px;font-weight:700;color:<?=$on?$clr:'#94a3b8'?>;margin-bottom:4px;"><?=$name?></div>
-          <div style="font-size:9px;color:#475569;line-height:1.4;"><?=$desc?></div>
+    <div class="hm-panel">
+      <div class="hm-panel-h"><i class="fas fa-tv"></i> پروفایل پلیر</div>
+      <div class="hm-profile-grid" id="profile-grid">
+        <?php foreach ($profiles as $pk => [$ico, $name, $desc]): $on = $currentProfile === $pk; ?>
+        <button type="button" class="hm-profile<?= $on ? ' is-on' : '' ?>" data-profile="<?= e($pk) ?>" aria-pressed="<?= $on ? 'true' : 'false' ?>">
+          <i class="fas <?= $ico ?>"></i>
+          <b><?= e($name) ?></b>
+          <span><?= e($desc) ?></span>
         </button>
         <?php endforeach; ?>
       </div>
       <input type="hidden" name="settings[player_profile]" id="pp-input" value="<?= e($currentProfile) ?>">
     </div>
 
-    <!-- Overlay Settings -->
-    <div class="card mb-4">
-      <h2 class="card-h2">
-        <i class="fas fa-layer-group text-indigo-400 ml-2"></i>تنظیمات نمایش
-      </h2>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+    <div class="hm-panel">
+      <div class="hm-panel-h"><i class="fas fa-layer-group"></i> تنظیمات نمایش</div>
+      <div class="hm-grid-2">
 
-        <!-- Logo -->
-        <div style="background:#0d0d14;border-radius:10px;padding:14px;border:1px solid rgba(255,255,255,.06);">
-          <h3 style="font-size:12px;font-weight:700;color:#818cf8;margin-bottom:10px;">
-            <i class="fas fa-image ml-1"></i>لوگو
-          </h3>
-          <label class="form-label">آدرس لوگو (URL)</label>
-          <input type="url" name="settings[logo_url]" class="form-input mb-2" style="font-size:12px;"
-            placeholder="https://example.com/logo.png" value="<?= e($settings['logo_url']??'') ?>">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div>
-              <label class="form-label">موقعیت</label>
-              <select name="settings[logo_position]" class="form-input" style="font-size:11px;">
-                <?php foreach(['bottom-right'=>'پایین راست','bottom-left'=>'پایین چپ','top-right'=>'بالا راست','top-left'=>'بالا چپ'] as $v=>$l): ?>
-                <option value="<?=$v?>" <?=($settings['logo_position']??'bottom-right')===$v?'selected':''?>><?=$l?></option>
+        <div class="hm-subcard">
+          <div class="hm-subcard-h"><i class="fas fa-image"></i> لوگو</div>
+          <div class="field">
+            <label class="label" for="p-logo">آدرس لوگو (URL)</label>
+            <input type="url" id="p-logo" name="settings[logo_url]" class="input" placeholder="https://example.com/logo.png" value="<?= e($settings['logo_url'] ?? '') ?>">
+          </div>
+          <div class="hm-grid-2">
+            <div class="field">
+              <label class="label" for="p-logo-pos">موقعیت</label>
+              <select name="settings[logo_position]" id="p-logo-pos" class="select">
+                <?php foreach (['bottom-right' => 'پایین راست', 'bottom-left' => 'پایین چپ', 'top-right' => 'بالا راست', 'top-left' => 'بالا چپ'] as $v => $l): ?>
+                <option value="<?= $v ?>" <?= ($settings['logo_position'] ?? 'bottom-right') === $v ? 'selected' : '' ?>><?= $l ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
-            <div>
-              <label class="form-label">اندازه (px)</label>
-              <input type="number" name="settings[logo_size]" class="form-input" style="font-size:12px;" value="<?=$settings['logo_size']??120?>" min="40" max="400">
+            <div class="field">
+              <label class="label" for="p-logo-size">اندازه (px)</label>
+              <input type="number" id="p-logo-size" name="settings[logo_size]" class="input" value="<?= e($settings['logo_size'] ?? 120) ?>" min="40" max="400">
             </div>
           </div>
-          <label class="form-label mt-2">شفافیت</label>
-          <input type="range" name="settings[logo_opacity]" class="form-input" min=".1" max="1" step=".05"
-            value="<?=$settings['logo_opacity']??.8?>" oninput="document.getElementById('logo-op-val').textContent=this.value">
-          <span id="logo-op-val" style="font-size:10px;color:#64748b;"><?=$settings['logo_opacity']??.8?></span>
+          <div class="field">
+            <label class="label" for="p-logo-op">شفافیت <output id="logo-op-val"><?= e($settings['logo_opacity'] ?? .8) ?></output></label>
+            <input type="range" id="p-logo-op" name="settings[logo_opacity]" min=".1" max="1" step=".05" value="<?= e($settings['logo_opacity'] ?? .8) ?>">
+          </div>
         </div>
 
-        <!-- Ticker -->
-        <div style="background:#0d0d14;border-radius:10px;padding:14px;border:1px solid rgba(255,255,255,.06);">
-          <h3 style="font-size:12px;font-weight:700;color:#f59e0b;margin-bottom:10px;">
-            <i class="fas fa-scroll ml-1"></i>Ticker
-          </h3>
-          <label class="form-label">متن ticker</label>
-          <textarea name="settings[ticker_text]" class="form-input mb-2" rows="2" style="font-size:12px;"
-            placeholder="آخرین اخبار · اطلاعیه ..."><?= e($settings['ticker_text']??'') ?></textarea>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div>
-              <label class="form-label">رنگ متن</label>
-              <input type="color" name="settings[ticker_color]" class="form-input" style="height:36px;padding:3px;" value="<?=$settings['ticker_color']??'#ffffff'?>">
+        <div class="hm-subcard">
+          <div class="hm-subcard-h"><i class="fas fa-scroll"></i> نوار متحرک</div>
+          <div class="field">
+            <label class="label" for="p-ticker">متن نوار</label>
+            <textarea id="p-ticker" name="settings[ticker_text]" class="textarea" rows="2" placeholder="آخرین اخبار · اطلاعیه …"><?= e($settings['ticker_text'] ?? '') ?></textarea>
+          </div>
+          <div class="hm-grid-2">
+            <div class="field">
+              <label class="label" for="p-ticker-color">رنگ متن</label>
+              <input type="color" id="p-ticker-color" name="settings[ticker_color]" class="input hm-color" value="<?= e($settings['ticker_color'] ?? '#ffffff') ?>">
             </div>
-            <div>
-              <label class="form-label">سرعت</label>
-              <input type="number" name="settings[ticker_speed]" class="form-input" style="font-size:12px;" value="<?=$settings['ticker_speed']??40?>" min="5" max="200">
+            <div class="field">
+              <label class="label" for="p-ticker-speed">سرعت</label>
+              <input type="number" id="p-ticker-speed" name="settings[ticker_speed]" class="input" value="<?= e($settings['ticker_speed'] ?? 40) ?>" min="5" max="200">
             </div>
           </div>
         </div>
 
-        <!-- Clock -->
-        <div style="background:#0d0d14;border-radius:10px;padding:14px;border:1px solid rgba(255,255,255,.06);">
-          <h3 style="font-size:12px;font-weight:700;color:#34d399;margin-bottom:10px;">
-            <i class="fas fa-clock ml-1"></i>ساعت
-          </h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div>
-              <label class="form-label">نمایش ساعت</label>
-              <select name="settings[show_clock]" class="form-input" style="font-size:11px;">
-                <option value="0" <?=empty($settings['show_clock'])?'selected':''?>>خاموش</option>
-                <option value="1" <?=!empty($settings['show_clock'])?'selected':''?>>روشن</option>
+        <div class="hm-subcard">
+          <div class="hm-subcard-h"><i class="fas fa-clock"></i> ساعت</div>
+          <div class="hm-grid-2">
+            <div class="field">
+              <label class="label" for="p-clock">نمایش ساعت</label>
+              <select name="settings[show_clock]" id="p-clock" class="select">
+                <option value="0" <?= empty($settings['show_clock']) ? 'selected' : '' ?>>خاموش</option>
+                <option value="1" <?= !empty($settings['show_clock']) ? 'selected' : '' ?>>روشن</option>
               </select>
             </div>
-            <div>
-              <label class="form-label">موقعیت</label>
-              <select name="settings[clock_position]" class="form-input" style="font-size:11px;">
-                <?php foreach(['top-right'=>'بالا راست','top-left'=>'بالا چپ','bottom-right'=>'پایین راست','bottom-left'=>'پایین چپ'] as $v=>$l): ?>
-                <option value="<?=$v?>" <?=($settings['clock_position']??'top-right')===$v?'selected':''?>><?=$l?></option>
+            <div class="field">
+              <label class="label" for="p-clock-pos">موقعیت</label>
+              <select name="settings[clock_position]" id="p-clock-pos" class="select">
+                <?php foreach (['top-right' => 'بالا راست', 'top-left' => 'بالا چپ', 'bottom-right' => 'پایین راست', 'bottom-left' => 'پایین چپ'] as $v => $l): ?>
+                <option value="<?= $v ?>" <?= ($settings['clock_position'] ?? 'top-right') === $v ? 'selected' : '' ?>><?= $l ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
           </div>
         </div>
 
-        <!-- روشنایی/صدا -->
-        <div style="background:#0d0d14;border-radius:10px;padding:14px;border:1px solid rgba(255,255,255,.06);">
-          <h3 style="font-size:12px;font-weight:700;color:#4098db;margin-bottom:10px;">
-            <i class="fas fa-sun ml-1"></i>روشنایی و صدا
-          </h3>
-          <label class="form-label">روشنایی (%)</label>
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-            <input type="range" name="settings[brightness]" style="flex:1;" min="10" max="100" step="5"
-              value="<?=$settings['brightness']??100?>" oninput="document.getElementById('br-val').textContent=this.value+'%'">
-            <span id="br-val" style="font-size:11px;color:#1a7ac4;width:36px;"><?=$settings['brightness']??100?>%</span>
+        <div class="hm-subcard">
+          <div class="hm-subcard-h"><i class="fas fa-sun"></i> روشنایی و صدا</div>
+          <div class="field">
+            <label class="label" for="p-bright">روشنایی (%) <output id="br-val"><?= e($settings['brightness'] ?? 100) ?>%</output></label>
+            <input type="range" id="p-bright" name="settings[brightness]" min="10" max="100" step="5" value="<?= e($settings['brightness'] ?? 100) ?>">
           </div>
-          <label class="form-label">صدای پیش‌فرض (%)</label>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <input type="range" name="settings[volume]" style="flex:1;" min="0" max="100" step="5"
-              value="<?=$settings['volume']??100?>" oninput="document.getElementById('vol-val').textContent=this.value+'%'">
-            <span id="vol-val" style="font-size:11px;color:#1a7ac4;width:36px;"><?=$settings['volume']??100?>%</span>
+          <div class="field">
+            <label class="label" for="p-vol">صدای پیش‌فرض (%) <output id="vol-val"><?= e($settings['volume'] ?? 100) ?>%</output></label>
+            <input type="range" id="p-vol" name="settings[volume]" min="0" max="100" step="5" value="<?= e($settings['volume'] ?? 100) ?>">
           </div>
         </div>
 
       </div>
     </div>
 
-    <!-- ══════════════════════════════════════════════════════
-         تنظیمات ظاهری IPTV (فقط برای صفحات IPTV)
-    ══════════════════════════════════════════════════════ -->
-    <div id="iptv-appearance-card" class="card mb-4"
-         style="<?= ($screen['screen_type']??'signage')==='iptv' ? '' : 'display:none;' ?>
-                border:1px solid rgba(239,68,68,.2);">
-      <h2 class="card-h2">
-        <i class="fas fa-satellite-dish text-red-400 ml-2"></i>ظاهر پلیر IPTV
-        <span style="font-size:10px;font-weight:400;color:#475569;margin-right:8px;">ویژه صفحات IPTV</span>
-      </h2>
+    <!-- ظاهر IPTV -->
+    <div class="hm-panel" id="iptv-appearance-card" data-when-type="iptv" hidden>
+      <div class="hm-panel-h"><i class="fas fa-satellite-dish"></i> ظاهر پلیر IPTV <span class="hm-muted">ویژهٔ صفحه‌های IPTV</span></div>
+      <div class="hm-grid-2">
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-
-        <!-- پس‌زمینه -->
-        <div style="background:#0d0d14;border-radius:10px;padding:14px;border:1px solid rgba(255,255,255,.06);">
-          <h3 style="font-size:12px;font-weight:700;color:#f87171;margin-bottom:10px;">
-            <i class="fas fa-image ml-1"></i>پس‌زمینه
-          </h3>
-          <label class="form-label">آدرس تصویر (URL)</label>
-          <input type="url" name="settings[iptv_bg_image]" class="form-input mb-2" style="font-size:12px;"
-            placeholder="https://example.com/bg.jpg"
-            value="<?= e($settings['iptv_bg_image']??'') ?>">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-            <div>
-              <label class="form-label">تاریکی پس‌زمینه</label>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <input type="range" name="settings[iptv_bg_dim]" min="0" max="1" step=".05"
-                  value="<?= $settings['iptv_bg_dim'] ?? .55 ?>"
-                  oninput="document.getElementById('bg-dim-v').textContent=Math.round(this.value*100)+'%'"
-                  style="flex:1;">
-                <span id="bg-dim-v" style="font-size:10px;color:#ef4444;width:32px;"><?= round(($settings['iptv_bg_dim']??.55)*100) ?>%</span>
-              </div>
-            </div>
-            <div>
-              <label class="form-label">بلور (blur)</label>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <input type="range" name="settings[iptv_bg_blur]" min="0" max="20" step="1"
-                  value="<?= $settings['iptv_bg_blur'] ?? 0 ?>"
-                  oninput="document.getElementById('bg-blur-v').textContent=this.value+'px'"
-                  style="flex:1;">
-                <span id="bg-blur-v" style="font-size:10px;color:#ef4444;width:32px;"><?= $settings['iptv_bg_blur'] ?? 0 ?>px</span>
-              </div>
-            </div>
+        <div class="hm-subcard">
+          <div class="hm-subcard-h"><i class="fas fa-image"></i> پس‌زمینه</div>
+          <div class="field">
+            <label class="label" for="p-iptv-bg">آدرس تصویر (URL)</label>
+            <input type="url" id="p-iptv-bg" name="settings[iptv_bg_image]" class="input" placeholder="https://example.com/bg.jpg" value="<?= e($settings['iptv_bg_image'] ?? '') ?>">
           </div>
-          <label class="form-label">رنگ accent (کارت‌ها، فوکوس)</label>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <input type="color" name="settings[iptv_accent]" class="form-input"
-              style="height:36px;padding:3px;width:60px;flex-shrink:0;"
-              value="<?= e($settings['iptv_accent'] ?? '#ef4444') ?>">
-            <input type="text" id="accent-hex-input"
-              value="<?= e($settings['iptv_accent'] ?? '#ef4444') ?>"
-              class="form-input" style="font-size:12px;font-family:monospace;"
-              oninput="document.querySelector('[name=\'settings[iptv_accent]\']').value=this.value"
-              placeholder="#ef4444">
+          <div class="field">
+            <label class="label" for="p-iptv-dim">تاریکی پس‌زمینه <output id="bg-dim-v"><?= e($num(round(($settings['iptv_bg_dim'] ?? .55) * 100))) ?>%</output></label>
+            <input type="range" id="p-iptv-dim" name="settings[iptv_bg_dim]" min="0" max="1" step=".05" value="<?= e($settings['iptv_bg_dim'] ?? .55) ?>">
           </div>
-        </div>
-
-        <!-- خوش‌آمدگویی -->
-        <div style="background:#0d0d14;border-radius:10px;padding:14px;border:1px solid rgba(255,255,255,.06);">
-          <h3 style="font-size:12px;font-weight:700;color:#a78bfa;margin-bottom:10px;">
-            <i class="fas fa-hand-wave ml-1"></i>پیام خوش‌آمدگویی
-          </h3>
-          <label class="form-label">آدرس لوگو (URL)</label>
-          <input type="url" name="settings[iptv_logo_url]" class="form-input mb-2" style="font-size:12px;"
-            placeholder="https://example.com/logo.png"
-            value="<?= e($settings['iptv_logo_url'] ?? $settings['logo_url'] ?? '') ?>">
-          <label class="form-label">عنوان اصلی</label>
-          <input type="text" name="settings[iptv_welcome_title]" class="form-input mb-2" style="font-size:12px;"
-            placeholder="مثلاً: خوش آمدید · Welcome"
-            value="<?= e($settings['iptv_welcome_title']??'') ?>">
-          <label class="form-label">زیرعنوان</label>
-          <input type="text" name="settings[iptv_welcome_sub]" class="form-input" style="font-size:12px;"
-            placeholder="مثلاً: لطفاً گزینه مورد نظر را انتخاب کنید"
-            value="<?= e($settings['iptv_welcome_sub']??'') ?>">
-        </div>
-
-        <!-- Ticker (IPTV) -->
-        <div style="background:#0d0d14;border-radius:10px;padding:14px;border:1px solid rgba(255,255,255,.06);">
-          <h3 style="font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:10px;">
-            <i class="fas fa-scroll ml-1"></i>تیزر / Ticker
-          </h3>
-          <label class="form-label">متن پیام‌نوار</label>
-          <textarea name="settings[ticker_text]" class="form-input mb-2" rows="2" style="font-size:12px;"
-            placeholder="آخرین اخبار · اطلاعیه · Welcome..."><?= e($settings['ticker_text']??'') ?></textarea>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-            <div>
-              <label class="form-label">رنگ متن</label>
-              <input type="color" name="settings[ticker_color]" class="form-input"
-                style="height:36px;padding:3px;"
-                value="<?= $settings['ticker_color'] ?? '#ffffff' ?>">
-            </div>
-            <div>
-              <label class="form-label">رنگ پس‌زمینه</label>
-              <input type="color" name="settings[ticker_bg_color]" class="form-input"
-                style="height:36px;padding:3px;"
-                value="<?= $settings['ticker_bg_color'] ?? '#000000' ?>">
-            </div>
-            <div>
-              <label class="form-label">سرعت</label>
-              <input type="number" name="settings[ticker_speed]" class="form-input" style="font-size:12px;"
-                value="<?= $settings['ticker_speed'] ?? 40 ?>" min="5" max="200">
+          <div class="field">
+            <label class="label" for="p-iptv-blur">بلور (blur) <output id="bg-blur-v"><?= e($num($settings['iptv_bg_blur'] ?? 0)) ?>px</output></label>
+            <input type="range" id="p-iptv-blur" name="settings[iptv_bg_blur]" min="0" max="20" step="1" value="<?= e($settings['iptv_bg_blur'] ?? 0) ?>">
+          </div>
+          <div class="field">
+            <label class="label" for="p-iptv-accent">رنگ accent (کارت‌ها، فوکوس)</label>
+            <div class="hm-color-row">
+              <input type="color" id="p-iptv-accent" name="settings[iptv_accent]" class="input hm-color" value="<?= e($settings['iptv_accent'] ?? '#ef4444') ?>">
+              <input type="text" id="accent-hex-input" class="input" dir="ltr" value="<?= e($settings['iptv_accent'] ?? '#ef4444') ?>" placeholder="#ef4444">
             </div>
           </div>
         </div>
 
-        <!-- پیش‌نمایش -->
-        <div style="background:#0d0d14;border-radius:10px;padding:14px;border:1px solid rgba(255,255,255,.06);">
-          <h3 style="font-size:12px;font-weight:700;color:#34d399;margin-bottom:10px;">
-            <i class="fas fa-eye ml-1"></i>پیش‌نمایش پلیر
-          </h3>
-          <div id="iptv-preview-box"
-               style="border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.08);
-                      aspect-ratio:16/9;position:relative;background:#09090f;
-                      display:flex;align-items:center;justify-content:center;">
-            <div style="text-align:center;color:#334155;font-size:11px;">
-              <i class="fas fa-satellite-dish" style="font-size:28px;margin-bottom:8px;display:block;opacity:.3;"></i>
-              بعد از ذخیره، روی «پلیر» کلیک کنید
+        <div class="hm-subcard">
+          <div class="hm-subcard-h"><i class="fas fa-hand-wave"></i> پیام خوش‌آمدگویی</div>
+          <div class="field">
+            <label class="label" for="p-iptv-logo">آدرس لوگو (URL)</label>
+            <input type="url" id="p-iptv-logo" name="settings[iptv_logo_url]" class="input" placeholder="https://example.com/logo.png" value="<?= e($settings['iptv_logo_url'] ?? $settings['logo_url'] ?? '') ?>">
+          </div>
+          <div class="field">
+            <label class="label" for="p-iptv-title">عنوان اصلی</label>
+            <input type="text" id="p-iptv-title" name="settings[iptv_welcome_title]" class="input" placeholder="مثلاً: خوش آمدید · Welcome" value="<?= e($settings['iptv_welcome_title'] ?? '') ?>">
+          </div>
+          <div class="field">
+            <label class="label" for="p-iptv-sub">زیرعنوان</label>
+            <input type="text" id="p-iptv-sub" name="settings[iptv_welcome_sub]" class="input" placeholder="مثلاً: لطفاً گزینهٔ مورد نظر را انتخاب کنید" value="<?= e($settings['iptv_welcome_sub'] ?? '') ?>">
+          </div>
+        </div>
+
+        <div class="hm-subcard">
+          <div class="hm-subcard-h"><i class="fas fa-scroll"></i> تیزر / نوار متحرک</div>
+          <div class="field">
+            <label class="label" for="p-iptv-ticker">متن نوار</label>
+            <textarea id="p-iptv-ticker" name="settings[ticker_text]" class="textarea" rows="2" placeholder="آخرین اخبار · اطلاعیه · Welcome…"><?= e($settings['ticker_text'] ?? '') ?></textarea>
+          </div>
+          <div class="hm-grid-2">
+            <div class="field">
+              <label class="label" for="p-iptv-tc">رنگ متن</label>
+              <input type="color" id="p-iptv-tc" name="settings[ticker_color]" class="input hm-color" value="<?= e($settings['ticker_color'] ?? '#ffffff') ?>">
+            </div>
+            <div class="field">
+              <label class="label" for="p-iptv-tbg">رنگ پس‌زمینه</label>
+              <input type="color" id="p-iptv-tbg" name="settings[ticker_bg_color]" class="input hm-color" value="<?= e($settings['ticker_bg_color'] ?? '#000000') ?>">
             </div>
           </div>
-          <a href="/player/" target="_blank"
-             style="display:flex;align-items:center;justify-content:center;gap:6px;
-                    margin-top:10px;padding:8px;border-radius:8px;
-                    background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);
-                    color:#f87171;font-size:12px;text-decoration:none;">
-            <i class="fas fa-external-link text-xs"></i>باز کردن پلیر IPTV
-          </a>
+          <div class="field">
+            <label class="label" for="p-iptv-speed">سرعت</label>
+            <input type="number" id="p-iptv-speed" name="settings[ticker_speed]" class="input" value="<?= e($settings['ticker_speed'] ?? 40) ?>" min="5" max="200">
+          </div>
+        </div>
+
+        <div class="hm-subcard">
+          <div class="hm-subcard-h"><i class="fas fa-eye"></i> پیش‌نمایش پلیر</div>
+          <div class="hm-preview-box">
+            <i class="fas fa-satellite-dish"></i>
+            <span>بعد از ذخیره، روی «پلیر» کلیک کنید</span>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="/player/" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> باز کردن پلیر IPTV</a>
         </div>
 
       </div>
     </div>
 
-    <button type="submit" class="btn-primary text-sm px-6 py-2.5">
-      <i class="fas fa-save text-xs ml-1"></i> ذخیره تنظیمات پلیر
-    </button>
+    <div class="hm-form-actions">
+      <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> ذخیره تنظیمات پلیر</button>
+    </div>
   </form>
-</div>
+</section>
 
-<div id="sec-broadcast" style="display:none;">
-  <div class="card" style="border:1px solid rgba(26,122,196,.2);">
-    <h2 class="card-h2">
-      <i class="fas fa-bolt text-orange-400 ml-2"></i>پخش فوری روی صفحه
-    </h2>
-    <!-- نوع محتوا -->
-    <div style="display:flex;flex-wrap:wrap;gap:4px;background:rgba(0,0,0,.3);border-radius:8px;padding:3px;margin-bottom:14px;">
-      <?php foreach([['image','🖼 تصویر'],['video','🎬 ویدیو'],['url','🌐 وب'],['text','📝 متن']] as [$t,$l]): ?>
-      <button onclick="bcType('<?=$t?>')" id="bc-<?=$t?>"
-        style="flex:1;min-width:70px;padding:8px;border-radius:6px;border:none;cursor:pointer;font-size:11px;font-weight:600;
-               font-family:'Vazirmatn',sans-serif;transition:all .2s;
-               background:<?=$t==='image'?'rgba(26,122,196,.2)':'transparent'?>;
-               color:<?=$t==='image'?'#1a7ac4':'#64748b'?>;"><?=$l?></button>
-      <?php endforeach; ?>
+<!-- ═══ پخش فوری ══════════════════════════════════════════════════════ -->
+<section id="sec-broadcast" data-panel="broadcast" role="tabpanel" aria-labelledby="stab-broadcast" hidden>
+  <div class="hm-panel">
+    <div class="hm-panel-h"><i class="fas fa-bolt"></i> پخش فوری روی صفحه</div>
+
+    <div class="hm-bc-types" id="bc-types">
+      <button type="button" class="hm-bc-type is-on" data-bc-type="image"><i class="fas fa-image"></i> تصویر</button>
+      <button type="button" class="hm-bc-type" data-bc-type="video"><i class="fas fa-film"></i> ویدیو</button>
+      <button type="button" class="hm-bc-type" data-bc-type="url"><i class="fas fa-globe"></i> وب</button>
+      <button type="button" class="hm-bc-type" data-bc-type="text"><i class="fas fa-font"></i> متن</button>
     </div>
 
     <div id="bc-media-wrap">
-      <div id="bc-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;max-height:160px;overflow-y:auto;background:rgba(0,0,0,.2);border-radius:8px;padding:6px;margin-bottom:10px;">
-        <div style="grid-column:1/-1;text-align:center;padding:16px;color:#475569;font-size:11px;">
-          <i class="fas fa-spinner fa-spin" style="display:block;margin-bottom:6px;"></i>بارگذاری...
-        </div>
+      <div id="bc-grid" class="hm-media-grid">
+        <div class="hm-media-empty"><i class="fas fa-spinner fa-spin"></i> بارگذاری…</div>
       </div>
-      <input id="bc-direct" type="url" class="form-input" style="font-size:12px;" placeholder="یا URL مستقیم...">
-    </div>
-    <div id="bc-url-wrap" style="display:none;">
-      <input id="bc-webpage" type="url" class="form-input" placeholder="https://example.com">
-    </div>
-    <div id="bc-text-wrap" style="display:none;">
-      <textarea id="bc-txt" class="form-input" rows="3" placeholder="پیام اضطراری..."></textarea>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
-        <div><label class="form-label">رنگ متن</label><input id="bc-tc" type="color" class="form-input" style="height:36px;padding:3px;" value="#ffffff"></div>
-        <div><label class="form-label">رنگ زمینه</label><input id="bc-bg" type="color" class="form-input" style="height:36px;padding:3px;" value="#000000"></div>
+      <div class="field">
+        <label class="label" for="bc-direct">یا URL مستقیم</label>
+        <input id="bc-direct" type="url" class="input" dir="ltr" placeholder="https://…">
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
-      <div><label class="form-label">مدت نمایش</label>
-        <select id="bc-dur" class="form-input" style="font-size:12px;">
+    <div id="bc-url-wrap" hidden>
+      <div class="field">
+        <label class="label" for="bc-webpage">آدرس صفحه</label>
+        <input id="bc-webpage" type="url" class="input" dir="ltr" placeholder="https://example.com">
+      </div>
+    </div>
+
+    <div id="bc-text-wrap" hidden>
+      <div class="field">
+        <label class="label" for="bc-txt">متن پیام</label>
+        <textarea id="bc-txt" class="textarea" rows="3" placeholder="پیام اضطراری…"></textarea>
+      </div>
+      <div class="hm-grid-2">
+        <div class="field">
+          <label class="label" for="bc-tc">رنگ متن</label>
+          <input id="bc-tc" type="color" class="input hm-color" value="#ffffff">
+        </div>
+        <div class="field">
+          <label class="label" for="bc-bg">رنگ زمینه</label>
+          <input id="bc-bg" type="color" class="input hm-color" value="#000000">
+        </div>
+      </div>
+    </div>
+
+    <div class="hm-grid-2">
+      <div class="field">
+        <label class="label" for="bc-dur">مدت نمایش</label>
+        <select id="bc-dur" class="select">
           <option value="15">۱۵ ثانیه</option>
           <option value="30" selected>۳۰ ثانیه</option>
           <option value="60">۱ دقیقه</option>
@@ -810,253 +569,335 @@ include VIEWS_PATH . '/partials/layout.php';
           <option value="0">تا توقف</option>
         </select>
       </div>
-      <div><label class="form-label">هدف</label>
-        <select id="bc-tgt" class="form-input" style="font-size:12px;">
+      <div class="field">
+        <label class="label" for="bc-tgt">هدف</label>
+        <select id="bc-tgt" class="select">
           <option value="this">این صفحه</option>
-          <option value="all">همه صفحات</option>
+          <option value="all">همهٔ صفحه‌ها</option>
         </select>
       </div>
     </div>
 
-    <div style="display:flex;gap:8px;margin-top:12px;">
-      <button onclick="bcSend(<?= $screen['id'] ?>)" class="btn-primary flex-1 py-2.5 text-sm">
-        <i class="fas fa-bolt text-xs ml-1"></i> پخش فوری
-      </button>
-      <button onclick="bcStop(<?= $screen['id'] ?>)" id="bc-stop-btn"
-        style="display:none;padding:0 14px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);
-               border-radius:10px;color:#f87171;cursor:pointer;font-size:12px;font-family:'Vazirmatn',sans-serif;">
-        <i class="fas fa-stop text-xs ml-1"></i> توقف
-      </button>
+    <div class="hm-inline-actions">
+      <button type="button" class="btn btn-primary" id="bc-send"><i class="fas fa-bolt"></i> پخش فوری</button>
+      <button type="button" class="btn btn-danger" id="bc-stop-btn" hidden><i class="fas fa-stop"></i> توقف</button>
     </div>
-    <div id="bc-preview" style="display:none;margin-top:10px;border-radius:8px;overflow:hidden;border:1px solid rgba(26,122,196,.2);">
-      <div style="padding:5px 10px;background:rgba(26,122,196,.1);font-size:10px;color:#1a7ac4;">
-        <i class="fas fa-eye ml-1 text-xs"></i> در حال پخش
-      </div>
-      <div id="bc-preview-inner" style="padding:10px;font-size:12px;color:#94a3b8;"></div>
+
+    <div id="bc-preview" class="hm-preview" hidden>
+      <div class="hm-preview-h"><i class="fas fa-eye"></i> در حال پخش</div>
+      <div id="bc-preview-inner" class="hm-preview-body"></div>
     </div>
   </div>
-</div>
+</section>
 
-<div id="sec-status" style="display:none;">
-  <div class="card mb-4">
-    <h2 style="font-size:14px;font-weight:700;color:#fff;margin-bottom:14px;">
-      <i class="fas fa-chart-line text-green-400 ml-2"></i>اطلاعات وضعیت
-    </h2>
+<!-- ═══ وضعیت ═════════════════════════════════════════════════════════ -->
+<section id="sec-status" data-panel="status" role="tabpanel" aria-labelledby="stab-status" hidden>
+  <div class="hm-panel">
+    <div class="hm-panel-h"><i class="fas fa-chart-line"></i> اطلاعات وضعیت</div>
     <?php foreach ([
-      'کد صفحه'       => $screen['code'],
-      'وضعیت'          => $screen['status'] ?? '—',
-      'آنلاین'          => ($screen['is_online'] ?? false) ? '✅ بله' : '❌ خیر',
-      'رزولوشن'        => $screen['resolution'] ?? '—',
-      'جهت'            => $screen['orientation'] ?? '—',
-      'آخرین ارتباط'   => $screen['last_seen_at'] ? timeAgo($screen['last_seen_at']) : '—',
-      'آخرین IP'       => $screen['last_ip'] ?? '—',
-      'پروفایل پلیر'   => $currentProfile,
-    ] as $k=>$v): ?>
-    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px;">
-      <span style="color:#64748b;"><?= e($k) ?></span>
-      <span style="color:#94a3b8;font-family:monospace;"><?= e($v) ?></span>
+      'کد صفحه'     => $screen['code'],
+      'وضعیت'       => $screen['status'] ?? '—',
+      'آنلاین'      => $isOnline ? 'بله' : 'خیر',
+      'رزولوشن'     => $screen['resolution'] ?? '—',
+      'جهت'         => $screen['orientation'] ?? '—',
+      'آخرین ارتباط'=> $screen['last_seen_at'] ? timeAgo($screen['last_seen_at']) : '—',
+      'آخرین IP'    => $screen['last_ip'] ?? '—',
+      'پروفایل پلیر'=> $profiles[$currentProfile][1] ?? $currentProfile,
+    ] as $k => $v): ?>
+    <div class="hm-kv-row">
+      <span><?= e($k) ?></span>
+      <b dir="auto"><?= e((string)$v) ?></b>
     </div>
     <?php endforeach; ?>
   </div>
 
-  <!-- دستورات -->
-  <div class="card mb-4">
-    <h2 style="font-size:14px;font-weight:700;color:#fff;margin-bottom:14px;">
-      <i class="fas fa-terminal text-purple-400 ml-2"></i>دستورات از راه دور
-    </h2>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-      <?php foreach(['reload'=>['🔄','بارگذاری'],'reboot'=>['🔁','ریستارت'],'screenshot'=>['📸','اسکرین‌شات']] as $cmd=>[$ico,$lbl]): ?>
-      <form method="POST" action="/admin/screens/<?= $screen['id'] ?>">
+  <div class="hm-panel">
+    <div class="hm-panel-h"><i class="fas fa-terminal"></i> دستورات از راه دور</div>
+    <div class="hm-cmd-grid">
+      <?php foreach (['reload' => ['fa-rotate', 'بارگذاری'], 'reboot' => ['fa-power-off', 'ریستارت'], 'screenshot' => ['fa-camera', 'اسکرین‌شات']] as $cmd => [$ico, $lbl]): ?>
+      <form method="POST" action="/admin/screens/<?= (int)$screen['id'] ?>" class="hm-form-inline">
         <?= csrf_field() ?>
         <input type="hidden" name="_action" value="command">
-        <input type="hidden" name="command" value="<?= $cmd ?>">
-        <button type="submit" class="btn-ghost text-xs w-full py-3"><?= $ico ?><br><?= $lbl ?></button>
+        <input type="hidden" name="command" value="<?= e($cmd) ?>">
+        <button type="submit" class="btn btn-secondary btn-block"><i class="fas <?= $ico ?>"></i> <?= e($lbl) ?></button>
       </form>
       <?php endforeach; ?>
     </div>
   </div>
 
-  <!-- Heartbeats -->
-  <div class="card">
-    <h2 style="font-size:14px;font-weight:700;color:#fff;margin-bottom:14px;">
-      <i class="fas fa-heartbeat text-red-400 ml-2"></i>Heartbeat‌های اخیر
-    </h2>
+  <div class="hm-panel">
+    <div class="hm-panel-h"><i class="fas fa-heartbeat"></i> Heartbeatهای اخیر</div>
     <?php if (empty($heartbeats)): ?>
-    <div style="text-align:center;padding:20px;color:#475569;font-size:12px;">
-      <i class="fas fa-heart-crack" style="font-size:24px;display:block;margin-bottom:8px;opacity:.2;"></i>
-      هنوز heartbeatی دریافت نشده
-    </div>
+      <?php $empty = ['icon' => 'fa-heart-crack', 'title' => 'هنوز heartbeatی دریافت نشده', 'text' => 'وقتی دستگاه وصل شود، هر چند دقیقه یک بار اینجا ثبت می‌شود.']; include VIEWS_PATH . '/partials/ui/empty.php'; ?>
     <?php else: ?>
-    <?php foreach (array_slice($heartbeats, 0, 10) as $hb): ?>
-    <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px;">
-      <span style="width:6px;height:6px;border-radius:50%;background:#22c55e;flex-shrink:0;"></span>
-      <span style="color:#64748b;flex:1;"><?= e($hb['app_version'] ?? '—') ?></span>
-      <span style="color:#475569;font-family:monospace;"><?= timeAgo($hb['created_at']) ?></span>
-    </div>
-    <?php endforeach; ?>
+      <?php foreach (array_slice($heartbeats, 0, 10) as $hb): ?>
+      <div class="hm-hb-row">
+        <span class="dot"></span>
+        <span><?= e($hb['app_version'] ?? '—') ?></span>
+        <span class="hm-muted" dir="ltr"><?= e(timeAgo($hb['created_at'])) ?></span>
+      </div>
+      <?php endforeach; ?>
     <?php endif; ?>
   </div>
-</div>
+</section>
 
-</div><!-- /col1 -->
+</div><!-- /main column -->
 
-<!-- ─── Side column ─── -->
-<div style="display:flex;flex-direction:column;gap:12px;">
-  <!-- Quick info -->
-  <div class="card">
-    <div style="display:flex;flex-direction:column;gap:8px;">
-      <div style="display:flex;justify-content:space-between;font-size:12px;">
-        <span style="color:#64748b;">وضعیت</span>
-        <span style="color:<?=$isActive?'#4ade80':'#fbbf24'?>;font-weight:700;"><?= $isActive?'فعال':'غیرفعال' ?></span>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;">
-        <span style="color:#64748b;">آنلاین</span>
-        <span style="color:<?=$isOnline?'#4ade80':'#64748b'?>"><?=$isOnline?'● آری':'○ خیر'?></span>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;">
-        <span style="color:#64748b;">پروفایل</span>
-        <span style="color:#94a3b8;"><?= e($profiles[$currentProfile][1] ?? $currentProfile) ?></span>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;">
-        <span style="color:#64748b;">آخرین ارتباط</span>
-        <span style="color:#94a3b8;"><?= $screen['last_seen_at'] ? timeAgo($screen['last_seen_at']) : '—' ?></span>
-      </div>
-    </div>
+<!-- ═══ ستون کناری ═════════════════════════════════════════════════════ -->
+<aside class="hm-stack">
+  <div class="hm-panel">
+    <div class="hm-panel-h">خلاصه</div>
+    <div class="hm-kv-row"><span>وضعیت</span><b><span class="hm-badge <?= $statusTone ?>"><?= e($statusLabel) ?></span></b></div>
+    <div class="hm-kv-row"><span>آنلاین</span><b><?= $isOnline ? 'بله' : 'خیر' ?></b></div>
+    <div class="hm-kv-row"><span>پروفایل</span><b><?= e($profiles[$currentProfile][1] ?? $currentProfile) ?></b></div>
+    <div class="hm-kv-row"><span>آخرین ارتباط</span><b><?= $screen['last_seen_at'] ? e(timeAgo($screen['last_seen_at'])) : '—' ?></b></div>
   </div>
 
-  <!-- زمان‌بندی -->
-  <div class="card">
-    <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:10px;">
-      <i class="fas fa-calendar text-orange-400 ml-2"></i>زمان‌بندی
-    </h3>
-    <a href="/admin/schedules" class="btn-ghost text-xs w-full flex items-center justify-center gap-1.5 py-2">
-      <i class="fas fa-plus text-xs text-orange-400"></i> افزودن زمان‌بندی
-    </a>
+  <div class="hm-panel">
+    <div class="hm-panel-h"><i class="fas fa-calendar"></i> زمان‌بندی</div>
+    <a href="/admin/schedules" class="btn btn-secondary btn-block"><i class="fas fa-plus"></i> افزودن زمان‌بندی</a>
   </div>
-</div>
-</div><!-- /grid -->
-
-
-</div><!-- /grid -->
+</aside>
+</div><!-- /hm-detail -->
 
 <script>
-function showTab(t) {
-  ['info','activation','player','broadcast','status'].forEach(function(id){
-    var s=document.getElementById('sec-'+id);
-    var b=document.getElementById('stab-'+id);
-    if(s) s.style.display=(id===t)?'block':'none';
-    /* حالت فعال با کلاس، نه دست‌کاری رنگ درون‌خطی — تعریفش در
-       design-system.css است تا همه‌جای پنل یک شکل باشد. */
-    if(b) b.classList.toggle('is-on', id===t);
+(function () {
+  'use strict';
+  var SID = <?= (int)$screen['id'] ?>;
+
+  /* ── تب‌ها ─────────────────────────────────────────────────────── */
+  function showTab(t) {
+    document.querySelectorAll('[data-panel]').forEach(function (p) {
+      p.hidden = p.getAttribute('data-panel') !== t;
+    });
+    document.querySelectorAll('[data-tab]').forEach(function (b) {
+      var on = b.getAttribute('data-tab') === t;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (t === 'broadcast') { try { bcType(_bcType); } catch (e) {} }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tab]');
+    if (b) showTab(b.getAttribute('data-tab'));
   });
-  if(t==='broadcast'){try{bcType('image');loadBcMedia('image');}catch(e){}}
-}
 
-var ppColors={modern:'#1a7ac4',android_tv:'#22c55e',lg_tv:'#006eb6',samsung_tv:'#1428a0',orsay_tv:'#0f1e6e',legacy:'#60a5fa',minimal:'#64748b',kiosk:'#a855f7'};
-function setProfile(p){
-  var inp=document.getElementById('pp-input');
-  if(inp)inp.value=p;
-  document.querySelectorAll('[id^="pp-"]').forEach(function(b){
-    var k=b.id.replace('pp-',''),c=ppColors[k]||'#1a7ac4',on=(k===p);
-    b.style.background=on?'rgba('+hx(c)+',0.15)':'rgba(255,255,255,0.03)';
-    b.style.borderColor=on?c:'rgba(255,255,255,0.08)';
-    var lbl=b.querySelectorAll('div')[1];
-    if(lbl)lbl.style.color=on?c:'#94a3b8';
-  });
-}
-function hx(h){return parseInt(h.slice(1,3),16)+','+parseInt(h.slice(3,5),16)+','+parseInt(h.slice(5,7),16);}
-
-
-
-// ─── Profile ──────────────────────────────────────────
-
-// ─── Broadcast ────────────────────────────────────────
-let _bcType='image', _bcMediaId=null;
-function bcType(t) {
-  _bcType=t; _bcMediaId=null;
-  ['image','video','url','text'].forEach(x=>{
-    const b=document.getElementById('bc-'+x);
-    if(!b)return;
-    b.style.background=x===t?'rgba(26,122,196,.2)':'transparent';
-    b.style.color=x===t?'#1a7ac4':'#64748b';
-  });
-  document.getElementById('bc-media-wrap').style.display=['image','video'].includes(t)?'':'none';
-  document.getElementById('bc-url-wrap').style.display=t==='url'?'':'none';
-  document.getElementById('bc-text-wrap').style.display=t==='text'?'':'none';
-  if(['image','video'].includes(t)) loadBcMedia(t==='video'?'video':'image');
-}
-
-async function loadBcMedia(type) {
-  try {
-    const r = await fetch(`/admin/screens/<?= $screen['id'] ?>/media-list?type=${type}`);
-    const d = await r.json();
-    const g = document.getElementById('bc-grid');
-    const items = d.data || [];
-    if (!items.length) { g.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:16px;color:#475569;font-size:11px;">رسانه‌ای نیست</div>'; return; }
-    const base = window.location.origin;
-    g.innerHTML = items.map(m => `
-      <div onclick="bcSelect(${m.id},'${(m.file_path||'').replace(/'/g,"\\'")}',this)"
-        style="border-radius:7px;overflow:hidden;border:2px solid rgba(255,255,255,.08);cursor:pointer;transition:all .15s;">
-        ${m.thumbnail_path?`<img src="${base+m.thumbnail_path}" style="width:100%;height:52px;object-fit:cover;">`
-          :`<div style="height:52px;display:flex;align-items:center;justify-content:center;background:#1a0a2e;"><i class="fas fa-play-circle" style="color:#a855f7;font-size:16px;"></i></div>`}
-        <div style="padding:3px 4px;font-size:9px;color:#94a3b8;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${m.name}</div>
-      </div>`).join('');
-  } catch(e) {}
-}
-
-function bcSelect(id, url, el) {
-  _bcMediaId=id;
-  document.querySelectorAll('#bc-grid > div').forEach(e=>{e.style.borderColor='rgba(255,255,255,.08)';e.style.boxShadow='';});
-  el.style.borderColor='#1a7ac4'; el.style.boxShadow='0 0 0 2px rgba(26,122,196,.25)';
-}
-
-async function bcSend(sid) {
-  const fd=new FormData();
-  fd.append('duration',document.getElementById('bc-dur').value);
-  fd.append('target',document.getElementById('bc-tgt').value);
-
-  if(_bcType==='text'){
-    const txt=document.getElementById('bc-txt').value.trim();
-    if(!txt){alert('متن الزامی است');return;}
-    fd.append('type','text');
-    fd.append('content',JSON.stringify({text:txt,color:document.getElementById('bc-tc').value,bg:document.getElementById('bc-bg').value}));
-  } else if(_bcType==='url'){
-    const u=document.getElementById('bc-webpage').value.trim();
-    if(!u){alert('آدرس الزامی است');return;}
-    fd.append('type','url');
-    fd.append('content',u);
-  } else {
-    fd.append('type',_bcType);
-    const direct=document.getElementById('bc-direct').value.trim();
-    if(_bcMediaId) fd.append('media_id',_bcMediaId);
-    else if(direct) fd.append('content',direct);
-    else{alert('رسانه انتخاب کنید یا URL وارد کنید');return;}
+  /* ── نوع صفحه: بخش‌های مشروط ───────────────────────────────────── */
+  function applyType(type) {
+    document.querySelectorAll('[data-when-type]').forEach(function (el) {
+      el.hidden = el.getAttribute('data-when-type') !== type;
+    });
+    var plSec = document.getElementById('playlist-section');
+    var vnSec = document.getElementById('venue-section');
+    if (plSec) plSec.hidden = type === 'iptv';
+    if (vnSec) vnSec.hidden = type === 'iptv';
+    var grp = document.getElementById('group_id_sel');
+    if (grp) {
+      Array.prototype.forEach.call(grp.options, function (opt) {
+        if (!opt.value) return;
+        var gt = opt.getAttribute('data-type') || '';
+        opt.hidden = !(gt === type || gt === '');
+      });
+    }
+  }
+  var typeSel = document.getElementById('screen_type_sel');
+  if (typeSel) {
+    typeSel.addEventListener('change', function () { applyType(this.value); });
+    applyType(typeSel.value);
   }
 
-  const r=await fetch(`/admin/screens/${sid}/broadcast`,{method:'POST',body:fd});
-  const d=await r.json();
-  showToast(d.success?'success':'error',d.message);
-  if(d.success){
-    document.getElementById('bc-stop-btn').style.display='';
-    document.getElementById('bc-preview').style.display='';
-    const previewLabel='✅ '+(d.message||'ارسال شد');
-    document.getElementById('bc-preview-inner').textContent=previewLabel;
-    const dur=parseInt(document.getElementById('bc-dur').value);
-    if(dur>0) setTimeout(()=>bcStop(sid,true),dur*1000);
+  /* ── منوهای IPTV: فیلتر بر اساس گروه + پیش‌نمایش ────────────────── */
+  var menuSel = document.getElementById('iptv_menu_sel');
+  var grpSel  = document.getElementById('group_id_sel');
+
+  function filterMenus() {
+    if (!menuSel) return;
+    var gid = grpSel && grpSel.value ? parseInt(grpSel.value, 10) : null;
+    Array.prototype.forEach.call(menuSel.options, function (opt) {
+      if (!opt.value) return;
+      var og = opt.getAttribute('data-group') ? parseInt(opt.getAttribute('data-group'), 10) : null;
+      opt.hidden = !(!gid || og === gid);
+    });
+    var cur = menuSel.options[menuSel.selectedIndex];
+    if (cur && cur.hidden) menuSel.value = '';
+    showMenuPreview(menuSel.value);
   }
-}
 
-async function bcStop(sid,auto=false){
-  await fetch(`/admin/screens/${sid}/broadcast/clear`,{method:'POST',body:new FormData()});
-  document.getElementById('bc-stop-btn').style.display='none';
-  document.getElementById('bc-preview').style.display='none';
-  if(!auto) showToast('success','پخش متوقف شد');
-}
+  function showMenuPreview(menuId) {
+    var preview = document.getElementById('menu-items-preview');
+    var chips   = document.getElementById('menu-items-chips');
+    if (!preview || !chips) return;
+    if (!menuId) { preview.hidden = true; return; }
+    fetch('/api/v1/iptv/menus/' + encodeURIComponent(menuId))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var items = (d.data && d.data.items) || [];
+        if (!items.length) { preview.hidden = true; return; }
+        chips.innerHTML = items.map(function (it) {
+          return '<span class="hm-tag"><i class="' + (it.icon || 'fas fa-circle') + '"></i> ' + it.label + '</span>';
+        }).join('');
+        preview.hidden = false;
+      })
+      .catch(function () { preview.hidden = true; });
+  }
+  if (menuSel) menuSel.addEventListener('change', function () { showMenuPreview(this.value); });
+  if (grpSel)  grpSel.addEventListener('change', filterMenus);
+  filterMenus();
 
-function copyPlayerUrl(){
-  navigator.clipboard.writeText(document.getElementById('player-url').textContent.trim())
-    .then(()=>showToast('success','آدرس کپی شد'));
-}
+  /* ── پروفایل پلیر ──────────────────────────────────────────────── */
+  var ppInput = document.getElementById('pp-input');
+  document.querySelectorAll('[data-profile]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = b.getAttribute('data-profile');
+      if (ppInput) ppInput.value = p;
+      document.querySelectorAll('[data-profile]').forEach(function (x) {
+        var on = x === b;
+        x.classList.toggle('is-on', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+  });
+
+  /* ── خروجی زندهٔ اسلایدرها ─────────────────────────────────────── */
+  function bindRange(id, outId, fmt) {
+    var r = document.getElementById(id), o = document.getElementById(outId);
+    if (!r || !o) return;
+    r.addEventListener('input', function () { o.textContent = fmt ? fmt(this.value) : this.value; });
+  }
+  bindRange('p-logo-op', 'logo-op-val');
+  bindRange('p-bright', 'br-val', function (v) { return v + '%'; });
+  bindRange('p-vol', 'vol-val', function (v) { return v + '%'; });
+  bindRange('p-iptv-dim', 'bg-dim-v', function (v) { return Math.round(v * 100) + '%'; });
+  bindRange('p-iptv-blur', 'bg-blur-v', function (v) { return v + 'px'; });
+
+  var accentColor = document.getElementById('p-iptv-accent');
+  var accentHex   = document.getElementById('accent-hex-input');
+  if (accentColor && accentHex) {
+    accentColor.addEventListener('input', function () { accentHex.value = this.value; });
+    accentHex.addEventListener('input', function () { if (/^#[0-9a-f]{6}$/i.test(this.value)) accentColor.value = this.value; });
+  }
+
+  /* ── کپی آدرس پلیر ─────────────────────────────────────────────── */
+  var copyBtn = document.getElementById('copy-player-url');
+  if (copyBtn) copyBtn.addEventListener('click', function () {
+    var url = (document.getElementById('player-url') || {}).textContent || '';
+    (navigator.clipboard ? navigator.clipboard.writeText(url.trim()) : Promise.reject())
+      .then(function () { HM.toast('success', 'آدرس کپی شد.'); })
+      .catch(function () { HM.toast('error', 'کپی نشد — دستی انتخاب کنید.'); });
+  });
+
+  /* ── پخش فوری ──────────────────────────────────────────────────── */
+  var _bcType = 'image', _bcMediaId = null;
+
+  function bcType(t) {
+    _bcType = t; _bcMediaId = null;
+    document.querySelectorAll('[data-bc-type]').forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-bc-type') === t);
+    });
+    var media = document.getElementById('bc-media-wrap');
+    var url   = document.getElementById('bc-url-wrap');
+    var text  = document.getElementById('bc-text-wrap');
+    if (media) media.hidden = !(t === 'image' || t === 'video');
+    if (url)   url.hidden   = t !== 'url';
+    if (text)  text.hidden  = t !== 'text';
+    if (t === 'image' || t === 'video') loadBcMedia(t);
+  }
+
+  function loadBcMedia(type) {
+    var g = document.getElementById('bc-grid');
+    if (!g) return;
+    fetch('/admin/screens/' + SID + '/media-list?type=' + encodeURIComponent(type))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var items = d.data || [];
+        if (!items.length) {
+          g.innerHTML = '<div class="hm-media-empty">رسانه‌ای نیست</div>';
+          return;
+        }
+        var base = window.location.origin;
+        g.innerHTML = items.map(function (m) {
+          var thumb = m.thumbnail_path
+            ? '<img src="' + base + m.thumbnail_path + '" alt="">'
+            : '<div class="hm-media-ph"><i class="fas fa-play-circle"></i></div>';
+          return '<button type="button" class="hm-media-item" data-media-id="' + m.id + '" data-media-url="' + (m.file_path || '').replace(/"/g, '&quot;') + '">'
+            + thumb + '<span>' + m.name + '</span></button>';
+        }).join('');
+      })
+      .catch(function () {});
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-bc-type]');
+    if (b) { bcType(b.getAttribute('data-bc-type')); return; }
+    var m = e.target.closest && e.target.closest('.hm-media-item');
+    if (m) {
+      _bcMediaId = parseInt(m.getAttribute('data-media-id'), 10);
+      document.querySelectorAll('.hm-media-item').forEach(function (x) {
+        x.classList.toggle('is-on', x === m);
+      });
+    }
+  });
+
+  function bcSend() {
+    var fd = new FormData();
+    fd.append('duration', document.getElementById('bc-dur').value);
+    fd.append('target', document.getElementById('bc-tgt').value);
+
+    if (_bcType === 'text') {
+      var txt = document.getElementById('bc-txt').value.trim();
+      if (!txt) { HM.toast('warning', 'متن الزامی است.'); return; }
+      fd.append('type', 'text');
+      fd.append('content', JSON.stringify({
+        text: txt,
+        color: document.getElementById('bc-tc').value,
+        bg: document.getElementById('bc-bg').value
+      }));
+    } else if (_bcType === 'url') {
+      var u = document.getElementById('bc-webpage').value.trim();
+      if (!u) { HM.toast('warning', 'آدرس الزامی است.'); return; }
+      fd.append('type', 'url');
+      fd.append('content', u);
+    } else {
+      fd.append('type', _bcType);
+      var direct = document.getElementById('bc-direct').value.trim();
+      if (_bcMediaId) fd.append('media_id', _bcMediaId);
+      else if (direct) fd.append('content', direct);
+      else { HM.toast('warning', 'رسانه انتخاب کنید یا URL وارد کنید.'); return; }
+    }
+
+    fetch('/admin/screens/' + SID + '/broadcast', { method: 'POST', body: fd })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        HM.toast(d.success ? 'success' : 'error', d.message || '');
+        if (!d.success) return;
+        document.getElementById('bc-stop-btn').hidden = false;
+        var prev = document.getElementById('bc-preview');
+        prev.hidden = false;
+        document.getElementById('bc-preview-inner').textContent = d.message || 'ارسال شد';
+        var dur = parseInt(document.getElementById('bc-dur').value, 10);
+        if (dur > 0) setTimeout(function () { bcStop(true); }, dur * 1000);
+      })
+      .catch(function () {});
+  }
+
+  function bcStop(auto) {
+    fetch('/admin/screens/' + SID + '/broadcast/clear', { method: 'POST', body: new FormData() })
+      .then(function () {
+        document.getElementById('bc-stop-btn').hidden = true;
+        document.getElementById('bc-preview').hidden = true;
+        if (!auto) HM.toast('success', 'پخش متوقف شد.');
+      })
+      .catch(function () {});
+  }
+
+  var sendBtn = document.getElementById('bc-send');
+  if (sendBtn) sendBtn.addEventListener('click', bcSend);
+  var stopBtn = document.getElementById('bc-stop-btn');
+  if (stopBtn) stopBtn.addEventListener('click', function () { bcStop(false); });
+
+  /* ── تب اولیه ──────────────────────────────────────────────────── */
+  showTab('info');
+})();
 </script>
 
 <?php include VIEWS_PATH . '/partials/layout_footer.php'; ?>

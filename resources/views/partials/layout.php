@@ -49,17 +49,24 @@ if (!function_exists('modOn')) {
 $__migrated = [
     '/admin/dashboard',
     '/admin/screens',
+    '/admin/screens/create',
+    're:#^/admin/screens/\d+$#',
     '/admin/playlists',
     '/admin/schedules',
     '/admin/zones',
 ];
 $__isLegacy = true;
 foreach ($__migrated as $__migratedPath) {
-    /* '*' یعنی کل زیردرخت؛ بدون آن فقط همان مسیر دقیق. صفحهٔ جزئیات
-       دستگاه هنوز بازطراحی نشده و نباید با فهرست قاطی شود. */
-    $__hit = str_ends_with($__migratedPath, '*')
-        ? str_starts_with($currentPath, rtrim($__migratedPath, '*'))
-        : $currentPath === $__migratedPath;
+    /* '*' یعنی کل زیردرخت؛ 're:' یعنی الگوی regex؛ بدون هیچ‌کدام فقط همان
+       مسیر دقیق. صفحهٔ جزئیات دستگاه (`/admin/screens/{id}`) با regex می‌آید
+       تا `/admin/screens/monitor` که هنوز بازطراحی نشده با آن قاطی نشود. */
+    if (str_starts_with($__migratedPath, 're:')) {
+        $__hit = (bool)preg_match(substr($__migratedPath, 3), $currentPath);
+    } elseif (str_ends_with($__migratedPath, '*')) {
+        $__hit = str_starts_with($currentPath, rtrim($__migratedPath, '*'));
+    } else {
+        $__hit = $currentPath === $__migratedPath;
+    }
     if ($__hit) { $__isLegacy = false; break; }
 }
 
