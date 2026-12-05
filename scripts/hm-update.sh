@@ -129,30 +129,52 @@ if [ "$DO_PULL" -eq 1 ]; then
     if ! git_app remote get-url origin >/dev/null 2>&1; then
       if [ "$DO_CONNECT" -eq 1 ]; then
         say "اتصال به مخزن ($REMOTE_URL_DEFAULT)"
+
+        # چرا merge نمی‌کنیم: تاریخچهٔ این سرور از مخزن جدا افتاده و
+        # --allow-unrelated-histories روی همهٔ فایل‌های مشترک تعارض
+        # می‌سازد. به‌جایش «پذیرش نسخهٔ مخزن» انجام می‌دهیم:
+        #   ۱) فایل‌هایی که فقط روی سرور هستند از گیت خارج می‌شوند
+        #      ولی روی دیسک می‌مانند (ماژول‌های محلی، فایل‌های .bak)
+        #   ۲) درخت کاری به origin/<branch> می‌رود
+        #   ۳) از این پس pull --ff-only ساده کار می‌کند
         if [[ -n "$(git_app status --porcelain 2>/dev/null)" ]]; then
           bad "درخت کاری تغییرات ذخیره‌نشده دارد — اول آن‌ها را کامیت یا برگردانید"
           git_app status --short | head -20 || true
           exit 1
         fi
-        git_app remote add origin "$REMOTE_URL_DEFAULT"
-        git_app fetch --tags --prune origin
-        if git_app merge-base --is-ancestor HEAD "origin/$BRANCH" 2>/dev/null; then
-          git_app merge --ff-only "origin/$BRANCH"
-        elif git_app merge-base HEAD "origin/$BRANCH" >/dev/null 2>&1; then
-          git_app merge --no-edit "origin/$BRANCH"
-        else
-          # تاریخچهٔ مستقل: merge با --allow-unrelated-histories، نه reset.
-          # reset --hard ماژول‌های محلی سرور را پاک می‌کرد.
-          if git_app merge --allow-unrelated-histories --no-edit "origin/$BRANCH"; then
-            ok "تاریخچه‌ها ادغام شد"
-          else
-            bad "ادغام تعارض داشت — هیچ‌چیز اعمال نشد"
-            echo "  برای لغو:  sudo -u $OWNER git -C $APP merge --abort"
-            echo "  فایل‌های متعارض:"
-            git_app diff --name-only --diff-filter=U | sed 's/^/    /' || true
-            exit 1
-          fi
+
+        git_app remote add origin "$REMOTE_URL_DEFAULT" 2>/dev/null || true
+        if ! git_app fetch --tags --prune origin; then
+          bad "دریافت از مخزن ناموفق بود (شبکه یا دسترسی)"; exit 1
         fi
+        git_app rev-parse --verify "origin/$BRANCH" >/dev/null 2>&1 \
+          || { bad "شاخهٔ origin/$BRANCH پیدا نشد"; exit 1; }
+
+        TMPD="$(mktemp -d)"
+        git_app ls-files | sort > "$TMPD/local"
+        git_app ls-tree -r --name-only "origin/$BRANCH" | sort > "$TMPD/upstream"
+        comm -23 "$TMPD/local" "$TMPD/upstream" > "$TMPD/only-local"
+        N_ONLY="$(wc -l < "$TMPD/only-local")"
+
+        if [ "$N_ONLY" -gt 0 ]; then
+          warn "$N_ONLY فایل فقط روی این سرور است — از گیت خارج می‌شود ولی پاک نمی‌شود"
+          sed 's/^/    /' "$TMPD/only-local" | head -10
+          # نگه‌داشتن روی دیسک + خارج‌کردن از فهرست گیت
+          git_app rm --cached -q --pathspec-from-file="$TMPD/only-local" || true
+          mkdir -p "$APP/.git/info"
+          cat "$TMPD/only-local" >> "$APP/.git/info/exclude"
+        fi
+
+        # .env هرگز نباید از گیت بیاید یا برود
+        grep -qx '.env' "$APP/.git/info/exclude" 2>/dev/null || echo '.env' >> "$APP/.git/info/exclude"
+
+        if git_app checkout -f -B "$BRANCH" "origin/$BRANCH"; then
+          ok "درخت کاری با origin/$BRANCH هم‌تراز شد"
+        else
+          bad "جابه‌جایی به origin/$BRANCH ناموفق بود — کد دست‌نخورده ماند"
+          rm -rf "$TMPD"; exit 1
+        fi
+        rm -rf "$TMPD"
         ok "این نصب به گیت وصل شد"
       else
         warn "این نصب remote ندارد — دریافت رد شد"
