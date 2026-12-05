@@ -1,14 +1,8 @@
 <?php /* صفحه‌ی ۴۰۴ — مستقل از layout چون ممکن است خطا پیش از
-         احراز هویت یا در مسیر پلیر رخ دهد و layout به Auth نیاز دارد. */ ?>
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>۴۰۴ — صفحه پیدا نشد</title>
-<link rel="stylesheet" href="/assets/vendor/vazirmatn/vazirmatn.css">
-<link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
-<link rel="stylesheet" href="/assets/css/design-system.css">
+         احراز هویت یا در مسیر پلیر رخ دهد و layout به Auth نیاز دارد. */
+$title = '۴۰۴ — صفحه پیدا نشد';
+include VIEWS_PATH . '/partials/head.php';
+?>
 <style>
   body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--s6); }
   .err-box { text-align: center; max-width: 26rem; }
@@ -19,8 +13,6 @@
   .err-text { font-size: 14px; color: var(--text-3); margin-top: var(--s2); line-height: 1.8; }
   .err-actions { margin-top: var(--s6); display: flex; gap: var(--s3); justify-content: center; }
 </style>
-</head>
-<body>
 <div class="err-box">
   <img class="err-mark" src="/assets/img/sama-logo.svg" alt="">
   <div class="err-code">۴۰۴</div>

@@ -1,238 +1,183 @@
-/* ═══════════════════════════════════════════════════════════════════
-   Hotel Media — لایهٔ تم «سماع»
-   منبع استاندارد: github.com/kish210/sama-design-system (v1.3.0)
+/* ═══════════════════════════════════════════════════════════════════════
+   Hotel Media — پل توکن دیزاین‌سیستم سماع
+   منبع استاندارد: github.com/kish210/sama-design-system — v1.6.0
 
-   چرا لایه و نه بازنویسی: design-system.css پنل، توکن‌های خودش را دارد
-   و ۵۰ صفحه با همان توکن‌ها ساخته شده‌اند. بازنویسی آن یعنی دست‌زدن به
-   همهٔ صفحه‌ها؛ در حالی که استاندارد سماع فقط **مقادیر** را عوض می‌کند
-   (رنگ، شعاع، چگالی، فوکوس). پس همان نام‌ها حفظ می‌شوند و مقدارشان از
-   توکن‌های رسمی می‌آید.
+   این فایل فقط «مقادیر» را به نام‌های موجود پنل می‌نشاند؛ کامپوننت‌ها
+   جای دیگری‌اند:
+     tokens.css (رسمی)          واژگان رسمی: --blue-*, --gray-*, --bg-*, --radius-*
+     sama.css  (همین فایل)     نگاشت به نام‌های پنل + تم تیره + چگالی لمسی
+     components.css (رسمی)      .btn/.input/.card/.badge/.tabs…
+     apple-enterprise.css       .s-* و توکن‌های Apple
+     design-system.css (قدیمی)  کامپوننت‌های قدیمی که نماها هنوز می‌خوانند
+     panel.css  (تازه)          پوسته و کامپوننت‌های صفحه
 
-   قاعده‌های استاندارد که اینجا اعمال شده‌اند:
-     • ۸۰٪ خنثی / ۱۵٪ برند / ۵٪ وضعیت
+   قواعدی که اینجا اعمال شده‌اند:
      • فقط پالت رسمی: آبی #4B5F97، سرمه‌ای #324A7A، تیره #1B2843،
        طلایی #B18A5A (اکسنت، حداکثر ۵٪)
-     • سه‌گانهٔ فاصله ۴/۸/۱۲/۱۶/۲۴/۳۲ (در توکن‌های موجود رعایت شده)
+     • ۸۰٪ خنثی / ۱۵٪ برند / ۵٪ وضعیت
      • شعاع ۴ کنترل · ۶ کارت · ۸ دیالوگ
-     • فوکوس همیشه دیده شود (حلقهٔ ۲px آبی برند)
-     • حرکت ۱۵۰–۲۵۰ms و احترام به «کاهش حرکت»
-
-   این فایل عمدا کوچک است. هر چیزی که اینجا اضافه شود، روی کل پنل اثر
-   می‌گذارد؛ پس فقط توکن و چند قاعدهٔ سراسری.
-   ═══════════════════════════════════════════════════════════════════ */
+     • حرکت ۱۵۰–۲۵۰ms با --ease-apple و احترام به «کاهش حرکت»
+     • چگالی لمسی محصول (products.json: density=touch): کنترل ۴۸، ردیف ۵۶،
+       ناحیهٔ لمس ۴۴ — استاندارد این را در CSS ندارد، پس محصول خودش ست می‌کند.
+   ═══════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* ── پالت رسمی سماع ─────────────────────────────────────────── */
-  --sama-blue-50:  #EEF1F7;
-  --sama-blue-100: #DCE2EE;
-  --sama-blue-200: #BAC5DD;
-  --sama-blue-300: #94A4C7;
-  --sama-blue-400: #6E83AE;
-  --sama-blue-500: #5A6FA2;
-  --sama-blue-600: #4B5F97;  /* اصلی */
-  --sama-blue-700: #324A7A;  /* سرمه‌ای */
-  --sama-blue-800: #283A60;
-  --sama-blue-900: #1B2843;  /* تیره — سایدبار */
+  /* ── چگالی لمسی ─────────────────────────────────────────────── */
+  --control-h: 48px;
+  --control-h-sm: 40px;
+  --control-h-lg: 56px;
+  --row-h: 56px;
+  --tap-min: 44px;
+  --tap-slop: 8px;
 
-  --sama-gold-50:  #F8F3EC;
-  --sama-gold-100: #EFE3D1;
-  --sama-gold-200: #DFC9A6;
-  --sama-gold-300: #CDAC7B;
-  --sama-gold-400: #BE9A66;
-  --sama-gold-500: #B18A5A;  /* اکسنт */
-  --sama-gold-600: #936F45;
-  --sama-gold-700: #6F5333;
+  /* ── HM-DELTA-002: برچسب‌های فارسی به ۲۴۸px نیاز دارند ─────── */
+  --sidebar-w: 248px;
 
-  --sama-gray-0:   #FFFFFF;
-  --sama-gray-50:  #F6F8FB;
-  --sama-gray-100: #EEF1F6;
-  --sama-gray-150: #E7EBF2;
-  --sama-gray-200: #E0E5EE;
-  --sama-gray-300: #CCD4E0;
-  --sama-gray-400: #A7B1C2;
-  --sama-gray-500: #7B8699;
-  --sama-gray-600: #5A6478;
-  --sama-gray-700: #3F4859;
-  --sama-gray-800: #29303F;
-  --sama-gray-900: #161C2A;
+  /* ── نگاشت نام‌های پنل به توکن‌های رسمی ─────────────────────── */
+  --brand-50:  var(--blue-50);
+  --brand-100: var(--blue-100);
+  --brand-200: var(--blue-200);
+  --brand-300: var(--blue-300);
+  --brand-400: var(--blue-400);
+  --brand-500: var(--blue-600);   /* اصلی */
+  --brand-600: var(--blue-700);   /* سرمه‌ای */
+  --brand-700: var(--blue-800);
+  --brand-800: var(--blue-900);   /* تیره */
+  --brand-900: var(--gray-900);
 
-  --sama-success-50:  #E9F5EE; --sama-success-500: #2E7D52; --sama-success-700: #1F5A3A;
-  --sama-warning-50:  #FBF1DD; --sama-warning-500: #C9881E; --sama-warning-700: #8F5F12;
-  --sama-danger-50:   #FBECEB; --sama-danger-500:  #C2403A; --sama-danger-700:  #8E2A26;
+  --bg:        var(--bg-app);
+  --surface-1: var(--bg-sunken);
+  --surface-2: var(--bg-surface);
+  --surface-3: var(--bg-sunken);
+  --surface-4: var(--bg-hover);
 
-  /* ── نگاشت به توکن‌های پنل (همان نام‌ها؛ مقدار تازه) ─────────── */
-  --brand-50:  var(--sama-blue-50);
-  --brand-100: var(--sama-blue-100);
-  --brand-200: var(--sama-blue-200);
-  --brand-300: var(--sama-blue-300);
-  --brand-400: var(--sama-blue-400);
-  --brand-500: var(--sama-blue-600);   /* دکمهٔ اصلی */
-  --brand-600: var(--sama-blue-700);
-  --brand-700: var(--sama-blue-800);
-  --brand-800: var(--sama-blue-900);
-  --brand-900: #131D33;
+  --text-1: var(--text-strong);
+  --text-2: var(--text-body);
+  --text-3: var(--text-muted);
+  --text-4: var(--gray-400);
 
-  /* رنگ‌های وضعیت — فقط برای معنا */
-  --ok:    var(--sama-success-500);
-  --warn:  var(--sama-warning-500);
-  --error: var(--sama-danger-500);
-  --info:  var(--sama-blue-600);
+  --line-1: var(--border);
+  --line-2: var(--border-strong);
+  --line-3: var(--gray-400);
 
-  --ok-bg:    var(--sama-success-50);
-  --warn-bg:  var(--sama-warning-50);
-  --error-bg: var(--sama-danger-50);
-  --info-bg:  var(--sama-blue-50);
+  --ok:    var(--success-500);
+  --warn:  var(--warning-500);
+  --error: var(--danger-500);
+  --info:  var(--info-500);
+  --ok-bg:    var(--success-50);
+  --warn-bg:  var(--warning-50);
+  --error-bg: var(--danger-50);
+  --info-bg:  var(--info-50);
 
-  /* ── لایه‌های تیره، با ته‌رنگ سرمه‌ای برند ───────────────────── */
-  --bg:        #0E131C;
-  --surface-1: #151B26;
-  --surface-2: #1A2130;
-  --surface-3: #212A3B;
-  --surface-4: #29344A;
+  --r-sm: var(--radius-xs);   /* ۴ — کنترل */
+  --r-md: var(--radius-sm);   /* ۶ — کارت */
+  --r-lg: var(--radius-md);   /* ۸ — دیالوگ */
+  --r-xl: var(--radius-lg);
+  --r-full: var(--radius-pill);
 
-  --text-1: #F2F5F9;
-  --text-2: #AEB9C9;
-  --text-3: #6D7A8D;
-  --text-4: #48536380;
+  --shadow-1: var(--shadow-xs);
+  --shadow-2: var(--shadow-sm);
+  --shadow-3: var(--shadow-lg);
+  --shadow-4: var(--shadow-xl);  /* سقف استاندارد: سه سطح ارتفاع */
 
-  --line-1: rgba(255,255,255,.08);
-  --line-2: rgba(255,255,255,.13);
-  --line-3: rgba(255,255,255,.2);
+  --ease:     var(--ease-apple);
+  --ease-out: var(--ease-apple);
+  --t-fast:   150ms;
+  --t-base:   200ms;
+  --t-slow:   250ms;
 
-  /* ── گردی استاندارد: ۴ کنترل · ۶ کارت · ۸ دیالوگ ─────────────── */
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
-  --r-xl: 12px;
-  --r-full: 999px;
+  --glow: var(--ring-focus);
 
-  /* ── حرکت استاندارد ─────────────────────────────────────────── */
-  --ease:     cubic-bezier(.2,.8,.2,1);
-  --ease-out: cubic-bezier(.2,.8,.2,1);
-  --t-fast:   .15s var(--ease);
-  --t-base:   .2s var(--ease);
-  --t-slow:   .25s var(--ease);
+  --s1: var(--space-1);   --s2: var(--space-2);   --s3: var(--space-3);
+  --s4: var(--space-4);   --s5: var(--space-5);   --s6: var(--space-6);
+  --s8: var(--space-8);   --s10: var(--space-10); --s12: var(--space-12);
+  --s16: var(--space-16);
 
-  --glow: 0 0 0 3px rgba(75,95,151,.45);
+  /* HM-DELTA-003: وزیرمتن وزن ۵۰۰ ندارد */
+  --fw-medium: 600;
 
-  /* ── چگالی: هتل‌مدیا «لمسی» است (استاندارد، بخش ۴) ───────────── */
-  --hm-control-h: 48px;
-  --hm-row-h: 56px;
-  --hm-tap: 44px;
+  color-scheme: light;
 }
 
-/* ── تم روشن — پالت رسمی سماع ─────────────────────────────────────
-   اپراتور لابیِ پرنور با تم تیره خوانا نمی‌بیند. */
-:root[data-theme="light"] {
-  --bg:        var(--sama-gray-50);
-  --surface-1: var(--sama-gray-0);
-  --surface-2: var(--sama-gray-0);
-  --surface-3: var(--sama-gray-100);
-  --surface-4: var(--sama-gray-150);
+/* ── تم تیره: اپراتور شب، کنار مانیتورهای پخش ─────────────────── */
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-  --text-1: var(--sama-gray-900);
-  --text-2: var(--sama-gray-700);
-  --text-3: var(--sama-gray-500);
-  --text-4: var(--sama-gray-400);
+  --bg-app:      #0E131C;
+  --bg-surface:  #151B26;
+  --bg-raised:   #1A2130;
+  --bg-sunken:   #212A3B;
+  --bg-hover:    #29344A;
+  --bg-active:   #324258;
+  --bg-sidebar:  #0E131C;
+  --bg-sidebar-hover: rgba(255,255,255,.05);
 
-  --line-1: var(--sama-gray-200);
-  --line-2: var(--sama-gray-300);
-  --line-3: var(--sama-gray-400);
+  --border:        rgba(255,255,255,.08);
+  --border-strong: rgba(255,255,255,.13);
+  --border-focus:  var(--blue-400);
 
-  --ok-bg:    var(--sama-success-50);
-  --warn-bg:  var(--sama-warning-50);
-  --error-bg: var(--sama-danger-50);
-  --info-bg:  var(--sama-blue-50);
+  --text-strong: #F2F5F9;
+  --text-body:   #AEB9C9;
+  --text-muted:  #8A97A8;
+  --text-link:   #94A4C7;
 
-  --shadow-1: 0 1px 2px rgba(22,28,42,.06);
-  --shadow-2: 0 2px 8px rgba(22,28,42,.08);
-  --shadow-3: 0 8px 24px rgba(22,28,42,.12);
-  --shadow-4: 0 16px 48px rgba(22,28,42,.18);
+  --shadow-xs: 0 1px 2px rgba(0,0,0,.40);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,.45);
+  --shadow-md: 0 8px 24px rgba(0,0,0,.50);
+  --shadow-lg: 0 16px 48px rgba(0,0,0,.55);
+  --shadow-xl: 0 24px 64px rgba(0,0,0,.60);
+  --ring-focus: 0 0 0 3px rgba(110,131,174,.55);
+
+  --glass-bg:        rgba(21,27,38,.72);
+  --glass-bg-strong: rgba(21,27,38,.86);
+  --glass-border:    rgba(255,255,255,.08);
 }
 
-/* ── دسترس‌پذیری: فوکوس همیشه دیده شود ──────────────────────────── */
+/* ── فوکوس همیشه دیده شود (L1) ───────────────────────────────── */
 :focus-visible {
-  outline: 2px solid var(--sama-blue-600);
+  outline: 2px solid var(--blue-600);
   outline-offset: 2px;
 }
 
-/* ── ناحیهٔ لمس در دستگاه‌های لمسی ──────────────────────────────── */
-@media (pointer: coarse) {
-  .btn-primary, .btn-ghost, .btn-danger, .sidebar-link, .form-input {
-    min-height: var(--hm-tap);
-  }
+/* ── کامپوننت‌های رسمی در تم تیره سطح‌شان را از توکن بگیرند ──── */
+:root[data-theme="dark"] .input,
+:root[data-theme="dark"] .select,
+:root[data-theme="dark"] .textarea,
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .table-wrap,
+:root[data-theme="dark"] .chip,
+:root[data-theme="dark"] .tabs {
+  background: var(--bg-surface);
+  color: var(--text-body);
 }
 
-/* ── احترام به «کاهش حرکت» ─────────────────────────────────────── */
+/* ── کاهش حرکت: L1 — حرکت به فید ساده یا صفر ────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
+  :root { --dur-apple-fast: 1ms; --dur-apple: 1ms; --dur-apple-slow: 1ms; --t-fast: 1ms; --t-base: 1ms; --t-slow: 1ms; }
+}
+
+/* ── شفافیت کمتر: شیشه به سطح مات تبدیل شود ────────────────── */
+@media (prefers-reduced-transparency: reduce) {
+  .s-glass, .s-glass-strong {
+    background: var(--bg-surface) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }
 
-/* ── دکمهٔ اصلی: رنگ برند + یک primary در هر فرم ─────────────────
-   فقط رنگ و شعاع؛ چیدمان دست نمی‌خورد تا صفحه‌های موجود نشکنند. */
-.btn-primary {
-  background: var(--sama-blue-600);
-  border-color: var(--sama-blue-600);
-  color: #fff;
-  border-radius: var(--r-sm);
-}
-.btn-primary:hover { background: var(--sama-blue-700); border-color: var(--sama-blue-700); }
-.btn-primary:active { background: var(--brand-900); }
-.btn-primary:disabled { opacity: .5; }
-
-.btn-ghost { border-radius: var(--r-sm); }
-
-/* ── اکسنت طلایی فقط یک‌جا: نشان نسخه/لایسنس ────────────────────── */
-.sama-accent {
-  color: var(--sama-gold-500);
-}
-.sama-badge-gold {
-  background: var(--sama-gold-50);
-  color: var(--sama-gold-700);
-  border: 1px solid var(--sama-gold-200);
-  border-radius: var(--r-sm);
-  padding: 2px 8px;
-  font-size: 11px;
-}
-:root:not([data-theme="light"]) .sama-badge-gold {
-  background: rgba(177,138,90,.14);
-  color: var(--sama-gold-300);
-  border-color: rgba(177,138,90,.35);
+/* ── کنتراست بیشتر: متن کم‌رنگ تیره‌تر و مرز پررنگ‌تر ─────────── */
+@media (prefers-contrast: more) {
+  :root {
+    --text-muted: var(--gray-700);
+    --border: var(--gray-400);
+    --border-strong: var(--gray-600);
+  }
+  :focus-visible { outline-width: 3px; }
 }
 
-/* ── جدول‌های داده: هدر چسبان، ارقام هم‌عرض (استاندارد، بخش ۷) ──── */
-.hm-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--surface-2);
+/* ── ناحیهٔ لمس: در همهٔ دستگاه‌ها، چون چگالی محصول لمسی است ─── */
+.btn-primary, .btn-ghost, .btn-danger,
+.sidebar-link, .cmdp-btn, .menu-btn, .icon-btn {
+  min-height: var(--tap-min);
 }
-.hm-table td.num,
-.hm-num {
-  font-variant-numeric: tabular-nums;
-  font-family: var(--font-num);
-}
-
-/* ── نوار کناری با رنگ سرمه‌ای برند (۸۰/۱۵/۵) ────────────────────── */
-.sidebar, .sidebar-inner, .app-sidebar {
-  background: var(--sama-blue-900);
-}
-:root[data-theme="light"] .sidebar,
-:root[data-theme="light"] .sidebar-inner,
-:root[data-theme="light"] .app-sidebar {
-  background: var(--sama-blue-900);
-}
-
-/* ── دیالوگ: پشت‌زمینهٔ مات و سایهٔ نرم (عمق، بخش ۱۰) ─────────────── */
-.hm-dialog-backdrop {
-  background: rgba(11,15,23,.6);
-  backdrop-filter: blur(6px);
-}
-.hm-dialog {
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-4);
-}
+.form-input, .input, .select, select, textarea { min-height: var(--control-h); }

@@ -1,14 +1,7 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ورود به Hotel Media</title>
-<?php // همه محلی — سرور هتل روی VLAN بدون اینترنت است. ?>
-<link rel="stylesheet" href="/assets/vendor/vazirmatn/vazirmatn.css">
-<link rel="stylesheet" href="/assets/vendor/inter/inter.css">
-<link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
-<link rel="stylesheet" href="/assets/css/design-system.css">
+<?php
+$title = 'ورود به Hotel Media';
+include VIEWS_PATH . '/partials/head.php';
+?>
 <style>
   body {
     min-height: 100vh; display: flex; align-items: center; justify-content: center;
@@ -58,8 +51,6 @@
   .login-foot a:hover { color: var(--brand-400); }
   @media (max-width: 480px) { .login-card { padding: 32px 22px 26px; } }
 </style>
-</head>
-<body>
 <div class="bg-glow"></div>
 
 <main class="login-card">

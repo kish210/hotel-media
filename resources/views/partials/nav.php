@@ -38,7 +38,7 @@ $__onScreens = isActive('/admin/screens') && !isActive('/admin/screens/monitor')
   <span class="icon"><i class="fas fa-gauge"></i></span> <?= __('nav.dashboard') ?>
 </a>
 <a href="/admin/screens/monitor" class="sidebar-link <?= isActive('/admin/screens/monitor') ?>">
-  <span class="icon"><i class="fas fa-display" style="color:#4ade80;"></i></span> مانیتورینگ
+  <span class="icon"><i class="fas fa-display ic-ok"></i></span> مانیتورینگ
 </a>
 
 <!-- ══ ۲) صفحه‌ها و دستگاه‌ها ══ -->
@@ -198,10 +198,10 @@ $__onScreens = isActive('/admin/screens') && !isActive('/admin/screens/monitor')
   <span class="icon"><i class="fas fa-gear"></i></span> تنظیمات
 </a>
 <a href="/admin/help" class="sidebar-link <?= isActive('/admin/help') ?>">
-  <span class="icon"><i class="fas fa-circle-question" style="color:#818cf8;"></i></span> راهنما
+  <span class="icon"><i class="fas fa-circle-question ic-info"></i></span> راهنما
 </a>
 <a href="/docs" class="sidebar-link" target="_blank">
-  <span class="icon"><i class="fas fa-book" style="color:#60a5fa;"></i></span> مستندات
+  <span class="icon"><i class="fas fa-book ic-info"></i></span> مستندات
 </a>
 
 <!-- ══ ۷) سیستم و زیرساخت — فقط نقش فنی ══ -->
@@ -211,17 +211,17 @@ $__onScreens = isActive('/admin/screens') && !isActive('/admin/screens/monitor')
 </div>
 <?php if ($isSuper): ?>
 <a href="/admin/system/tuner" class="sidebar-link <?= isActive('/admin/system/tuner') ?>">
-  <span class="icon"><i class="fas fa-satellite-dish" style="color:#ef4444;"></i></span> تیونر و اسکن کانال
+  <span class="icon"><i class="fas fa-satellite-dish ic-danger"></i></span> تیونر و اسکن کانال
 </a>
 <?php endif; ?>
 <?php if (modOn('iptv')): ?>
 <a href="/admin/iptv/tvheadend" class="sidebar-link <?= isActive('/admin/iptv/tvheadend') ?>">
-  <span class="icon"><i class="fas fa-tower-cell" style="color:#ef4444;"></i></span> منبع TVHeadend
+  <span class="icon"><i class="fas fa-tower-cell ic-danger"></i></span> منبع TVHeadend
 </a>
 <?php endif; ?>
 <?php if ($isSuper): ?>
 <a href="/admin/system/drivers" class="sidebar-link <?= isActive('/admin/system/drivers') ?>">
-  <span class="icon"><i class="fas fa-microchip" style="color:#f59e0b;"></i></span> درایور تیونر
+  <span class="icon"><i class="fas fa-microchip ic-warn"></i></span> درایور تیونر
 </a>
 <?php endif; ?>
 <?php if (modOn('iptv')): ?>
@@ -238,28 +238,28 @@ $__onScreens = isActive('/admin/screens') && !isActive('/admin/screens/monitor')
 </a>
 <?php endif; ?>
 <a href="/admin/app" class="sidebar-link <?= isActive('/admin/app') ?>">
-  <span class="icon"><i class="fab fa-android" style="color:#4ade80;"></i></span> اپ Android
+  <span class="icon"><i class="fab fa-android ic-ok"></i></span> اپ Android
 </a>
 <?php if ($isSuper): ?>
 <a href="/admin/system/ai" class="sidebar-link <?= isActive('/admin/system/ai') ?>">
-  <span class="icon"><i class="fas fa-wand-magic-sparkles" style="color:#a855f7;"></i></span> دستیار هوشمند
+  <span class="icon"><i class="fas fa-wand-magic-sparkles ic-info"></i></span> دستیار هوشمند
 </a>
 <a href="/admin/system/agent" class="sidebar-link <?= isActive('/admin/system/agent') ?>">
-  <span class="icon"><i class="fas fa-hand" style="color:#22c55e;"></i></span> OpenHand — عامل اجرایی
+  <span class="icon"><i class="fas fa-hand ic-ok"></i></span> OpenHand — عامل اجرایی
 </a>
 <a href="/admin/system/update" class="sidebar-link <?= isActive('/admin/system/update') ?>">
-  <span class="icon"><i class="fas fa-cloud-arrow-down" style="color:#4098db;"></i></span>
+  <span class="icon"><i class="fas fa-cloud-arrow-down ic-info"></i></span>
   به‌روزرسانی سیستم
 </a>
 <a href="/admin/legacy" class="sidebar-link <?= isActive('/admin/legacy') ?>">
-  <span class="icon"><i class="fas fa-arrow-right-to-bracket" style="color:#94A4C7;"></i></span> مهاجرت از سیستم قدیمی
+  <span class="icon"><i class="fas fa-arrow-right-to-bracket ic-info"></i></span> مهاجرت از سیستم قدیمی
 </a>
 <?php /* «الان چه خراب است» با «چه اتفاقی افتاده بود» قاطی نمی‌شود. */ ?>
 <a href="/admin/system/diagnostics" class="sidebar-link <?= isActive('/admin/system/diagnostics') ?>">
-  <span class="icon"><i class="fas fa-stethoscope" style="color:#22c55e;"></i></span> وضعیت سرور و شبکه
+  <span class="icon"><i class="fas fa-stethoscope ic-ok"></i></span> وضعیت سرور و شبکه
 </a>
 <a href="/admin/system/logs" class="sidebar-link <?= isActive('/admin/system/logs') ?>">
-  <span class="icon"><i class="fas fa-bug" style="color:#f59e0b;"></i></span> لاگ و عیب‌یابی
+  <span class="icon"><i class="fas fa-bug ic-warn"></i></span> لاگ و عیب‌یابی
 </a>
 <?php endif; ?>
 <?php endif; ?>

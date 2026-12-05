@@ -1,0 +1,318 @@
+/* ============================================================
+   Sama — Apple Enterprise layer · v1.5.0
+   قواعد Apple Enterprise، پیاده‌شده روی توکن‌های سما.
+   مرجع: APPLE-ENTERPRISE.md
+   این فایل فقط «افزودنی» است: هیچ استایل موجودی را بازنویسی
+   نمی‌کند تا محصولاتِ روی نسخه‌های قبلی نشکنند.
+   از styles.css وارد می‌شود.
+   ============================================================ */
+
+:root {
+  /* ---- Motion (Apple) ---- */
+  --ease-apple: cubic-bezier(.2, .8, .2, 1); /* @kind other */
+  --dur-apple-fast: 150ms; /* @kind other */
+  --dur-apple: 200ms;      /* @kind other */
+  --dur-apple-slow: 250ms; /* @kind other */
+
+  /* ---- Elevation — only 3 levels ---- */
+  --elev-1: 0 1px 3px rgba(21,35,63,.08), 0 1px 2px rgba(21,35,63,.04);
+  --elev-2: 0 8px 24px rgba(21,35,63,.10), 0 2px 6px rgba(21,35,63,.05);
+  --elev-3: 0 24px 56px rgba(21,35,63,.18);
+
+  /* ---- Glass / vibrancy (floating layers only) ---- */
+  --glass-bg: rgba(255,255,255,.72);
+  --glass-bg-strong: rgba(255,255,255,.86);
+  --glass-border: rgba(0,0,0,.06);
+  --glass-blur: 20px;
+  --glass-saturate: 180%;
+
+  /* ---- Touch & focus ---- */
+  --tap-min: 44px;
+  --tap-slop: 8px;
+  --focus-ring-apple: 0 0 0 3px rgba(75,95,151,.28);
+
+  /* ---- Shape ---- */
+  --radius-app: 18px;
+  --radius-sheet: 16px;
+  --radius-control-apple: 10px;
+
+  /* ---- Layout ---- */
+  --content-max: 1180px;
+  --reading-max: 72ch;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* ============================================================
+   Dark theme — opt-in contract (L3)
+   فعال‌سازی: <html data-theme="dark">
+   محصولاتی که تیره می‌خواهند باید با توکن‌های معنایی ساخته شوند.
+   ============================================================ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-app: #12161F;
+  --bg-surface: #1A202B;
+  --bg-raised: #202836;
+  --bg-sunken: #0E1219;
+  --bg-hover: #242D3C;
+  --bg-active: #1F2A40;
+
+  --border: #2B3546;
+  --border-strong: #3A4659;
+  --border-focus: #6E83AE;
+
+  --text-strong: #F2F5FA;
+  --text-body: #C7CFDC;
+  --text-muted: #8E9AAC;
+  --text-on-brand: #FFFFFF;
+  --text-link: #94A4C7;
+
+  --glass-bg: rgba(26,32,43,.72);
+  --glass-bg-strong: rgba(26,32,43,.88);
+  --glass-border: rgba(255,255,255,.08);
+
+  --elev-1: 0 1px 3px rgba(0,0,0,.35);
+  --elev-2: 0 8px 24px rgba(0,0,0,.40), 0 2px 6px rgba(0,0,0,.25);
+  --elev-3: 0 24px 56px rgba(0,0,0,.55);
+
+  --focus-ring-apple: 0 0 0 3px rgba(110,131,174,.45);
+
+  /* surfaces used directly by the base component layer */
+  --white: #1A202B;
+  --gray-50: #151A23;
+  --gray-100: #1F2633;
+  --gray-150: #242C3A;
+  --gray-200: #2B3546;
+  --gray-300: #3A4659;
+  --gray-400: #5C6A7E;
+  --gray-500: #8E9AAC;
+  --gray-600: #AEB8C6;
+  --gray-700: #C7CFDC;
+  --gray-900: #F2F5FA;
+  --blue-50: #1E2638;
+  --blue-100: #263047;
+}
+
+/* ============================================================
+   Sheet — a focused task surface
+   ============================================================ */
+.s-sheet {
+  width: min(420px, calc(100vw - 32px));
+  background: var(--bg-surface);
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--elev-3);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.s-sheet h4 { font-size: 17px; margin: 0 0 4px; color: var(--text-strong); }
+.s-sheet p { font-size: 14px; color: var(--text-muted); margin: 0 0 20px; line-height: 1.7; }
+.s-sheet-grabber {
+  width: 36px; height: 4px; border-radius: 999px;
+  background: var(--gray-300); margin: -12px auto 12px;
+}
+@media (max-width: 560px) {
+  .s-sheet {
+    width: 100%;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    padding-bottom: calc(24px + var(--safe-bottom));
+  }
+}
+
+/* ============================================================
+   Glass — floating layers only
+   Declared after surface components so a glass sheet or bar
+   keeps its translucency instead of falling back to solid.
+   ============================================================ */
+.s-glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+  backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+}
+.s-glass-strong {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+  backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .s-glass, .s-glass-strong { background: var(--bg-surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .s-glass, .s-glass-strong { background: var(--bg-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+/* ============================================================
+   Segmented control — 2..5 equivalent options
+   ============================================================ */
+.s-segmented {
+  display: inline-flex;
+  background: var(--bg-sunken);
+  border-radius: var(--radius-control-apple);
+  padding: 3px;
+  gap: 2px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.s-segmented::-webkit-scrollbar { display: none; }
+.s-segmented button {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--dur-apple-fast) var(--ease-apple),
+              color var(--dur-apple-fast) var(--ease-apple),
+              box-shadow var(--dur-apple-fast) var(--ease-apple);
+}
+.s-segmented button[aria-pressed="true"] {
+  background: var(--bg-surface);
+  color: var(--text-strong);
+  font-weight: 600;
+  box-shadow: var(--elev-1);
+}
+.s-segmented button:focus-visible { outline: none; box-shadow: var(--focus-ring-apple); }
+
+/* ============================================================
+   Touch target — visual size stays dense, hit area grows
+   ============================================================ */
+.s-tap { position: relative; }
+.s-tap::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--tap-slop));
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  margin: auto;
+}
+
+/* ============================================================
+   Empty state
+   ============================================================ */
+.s-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 40px 24px;
+  color: var(--text-muted);
+}
+.s-empty .s-empty-icon {
+  width: 56px; height: 56px; border-radius: 16px;
+  display: grid; place-items: center;
+  background: var(--bg-sunken); color: var(--gray-400);
+  margin-bottom: 8px;
+}
+.s-empty .s-empty-icon svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+.s-empty h4 { font-size: 16px; color: var(--text-strong); margin: 0; }
+.s-empty p { font-size: 13px; margin: 0; max-width: 34ch; line-height: 1.7; }
+.s-empty .btn { margin-top: 12px; }
+
+/* ============================================================
+   Skeleton & progress
+   ============================================================ */
+.s-skeleton {
+  background: linear-gradient(90deg, var(--gray-100) 25%, var(--gray-150) 37%, var(--gray-100) 63%);
+  background-size: 400% 100%;
+  border-radius: 6px;
+  animation: s-shimmer 1.4s ease infinite;
+}
+@keyframes s-shimmer {
+  from { background-position: 100% 0; }
+  to   { background-position: 0 0; }
+}
+.s-progress {
+  height: 4px; border-radius: 999px;
+  background: var(--bg-sunken); overflow: hidden;
+}
+.s-progress > i {
+  display: block; height: 100%; width: 0;
+  background: var(--blue-600); border-radius: inherit;
+  transition: width var(--dur-apple) var(--ease-apple);
+}
+.s-progress.is-indeterminate > i {
+  width: 35%;
+  animation: s-indeterminate 1.2s var(--ease-apple) infinite;
+}
+@keyframes s-indeterminate {
+  from { transform: translateX(300%); }
+  to   { transform: translateX(-300%); }
+}
+
+/* ============================================================
+   Typography helpers
+   ============================================================ */
+.s-large-title {
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -.6px;
+  color: var(--text-strong);
+}
+.s-page { max-width: var(--content-max); margin: 0 auto; }
+.s-reading { max-width: var(--reading-max); }
+.s-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.s-clamp-2 {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ============================================================
+   Elevation utilities
+   ============================================================ */
+.s-elev-1 { box-shadow: var(--elev-1); }
+.s-elev-2 { box-shadow: var(--elev-2); }
+.s-elev-3 { box-shadow: var(--elev-3); }
+
+/* ============================================================
+   Safe areas (mobile / TV overscan)
+   ============================================================ */
+.s-safe {
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  padding-inline-start: var(--safe-right);
+  padding-inline-end: var(--safe-left);
+}
+
+/* ============================================================
+   RTL mirroring — only for directional icons
+   ============================================================ */
+[dir="rtl"] .s-mirror { transform: scaleX(-1); }
+.s-no-mirror { transform: none !important; }
+
+/* ============================================================
+   Screen-reader only
+   ============================================================ */
+.s-sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ============================================================
+   System preferences
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .s-skeleton { animation: none; background: var(--gray-150); }
+  .s-progress.is-indeterminate > i { animation: none; width: 100%; opacity: .5; }
+  .s-segmented button { transition: none; }
+}
+
+@media (prefers-contrast: more) {
+  .s-segmented button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text-strong); }
+  .s-glass, .s-glass-strong { border-color: var(--text-strong); }
+  .s-empty p { color: var(--text-body); }
+}
